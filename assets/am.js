@@ -19,6 +19,7 @@
   const escape = v => String(v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const icon = name => '<svg class="am-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ({
     shuffle:'M3 6h2q2 0 3 1.5l7.5 9Q16.5 18 19 18h2m-3-3 3 3-3 3M3 18h2q2 0 3-1.5l1.5-2M14 9l1.5-1.5Q16.5 6 19 6h2m-3-3 3 3-3 3',
+    clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3.5 2',
     book:'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
     search:'M18 10A7.5 7.5 0 1 1 3 10a7.5 7.5 0 0 1 15 0m-2 5.5 5 5',
     star:'M12 2.6l3.1 6.1 6.8 1-4.9 4.8 1.2 6.9-6.2-3.2-6.2 3.2L7 14.5 2.1 9.7l6.8-1z',
@@ -28,36 +29,23 @@
   let progress, modules, recall, state = 'home', activeId = 0, toastTimer, previousSession;
   const filters = {module:'',source:'',level:'',text:'',scope:'all',page:0};
   const normalize = s => String(s).normalize('NFKC').toLowerCase().trim();
-  const blank = () => ({stats:{},wrong:[],stars:[],session:null});
-  const idsOnly = ids => Array.isArray(ids) ? [...new Set(ids.filter(id => byId.has(id)))] : [];
-  function validate(raw) {
-    const next = blank();
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return next;
-    next.stars = idsOnly(raw.stars);
-    next.wrong = idsOnly(raw.wrong);
-    for (const {id} of data) {
-      const t = raw.stats?.[id];
-      if (t && Number.isSafeInteger(t.attempts) && t.attempts>0 && Number.isSafeInteger(t.correct) &&
-          t.correct>=0 && t.correct<=t.attempts && typeof t.lastCorrect === 'boolean') {
-        next.stats[id] = {attempts:t.attempts,correct:t.correct,lastCorrect:t.lastCorrect,
-          at:Number.isSafeInteger(t.at) && t.at>0 ? t.at : 0};
-      }
+  const {engine, guestKey, blank, validate} = window.AmProgress;
+  let examTimer;
+  function checkDeadline() {
+    clearTimeout(examTimer);
+    if (!progress?.exam || progress.exam.submittedAt!==null) return;
+    const left=engine.remaining(progress.exam);
+    if (left>0) {
+      examTimer=setTimeout(checkDeadline,left);
+      return;
     }
-    const s = raw.session;
-    const ids = idsOnly(s?.ids);
-    if (ids.length) {
-      const session = {ids,index:0,answers:{},checked:[],title:'精算练习',done:false};
-      if (Number.isInteger(s.index) && s.index>=0 && s.index<ids.length) session.index = s.index;
-      if (typeof s.title==='string') session.title = s.title.slice(0,60);
-      for (const id of ids) {
-        const answer = s.answers?.[id];
-        if (Number.isInteger(answer) && answer>=-1 && answer<byId.get(id).options.length) session.answers[id]=answer;
-      }
-      session.checked=idsOnly(s.checked).filter(id => ids.includes(id) && session.answers[id]!==undefined);
-      session.done = s.done===true && session.checked.length===ids.length;
-      next.session=session;
-    }
-    return next;
+    // Another tab may still be saving the exam. Recheck when this one is visible.
+    if (document.hidden) return;
+    engine.submit(progress);
+    // Merely following a single-question link must not replace a previous draft.
+    save(true);
+    if (state==='home' && main.querySelector('.am-exam-link')) home();
+    announce('模拟考试已到时并自动交卷，可查看考试结果。');
   }
   function announce(msg) {
     const box=root.querySelector('.am-toast');
@@ -66,9 +54,10 @@
     clearTimeout(toastTimer);
     toastTimer=setTimeout(() => {box.hidden=true;},3300);
   }
-  function save() {
-    previousSession=undefined;
-    try { window.StudyAccount.save(progress); }
+  function save(keepPreview=false) {
+    if (!keepPreview) previousSession=undefined;
+    const data=previousSession===undefined ? progress : {...progress,session:previousSession};
+    try { window.StudyAccount.save(data); }
     catch { announce('记录暂未保存，请检查浏览器存储设置。'); }
   }
   function panels(q,checked=false) {
@@ -140,6 +129,7 @@
     const right=answered.filter(t => t.lastCorrect).length;
     const s=progress.session;
     const showResume=s && !s.done && s.checked.length<s.ids.length;
+    const examLabel=!progress.exam ? '模拟考试' : progress.exam.submittedAt===null ? '继续考试' : '查看考试结果';
     const modOptions=modules.map(m => '<option'+(m===filters.module?' selected':'')+'>'+escape(m)+'</option>').join('');
     const sourceOptions=Object.entries(collections).map(([key,label]) =>
       '<option value="'+key+'"'+(key===filters.source?' selected':'')+'>'+label+' · '+data.filter(q=>q.collection===key).length+' 题</option>').join('');
@@ -151,11 +141,12 @@
         <p>${data.length} 道单选题，${modules.length} 个专题。先作答，再看分步解析。</p>
         <div class="am-actions">
           <button class="am-solid" data-am="shuffle">${icon('shuffle')}随机练 ${Math.min(10,data.length)} 题</button>
+          <a class="am-exam-link" href="exam.html">${icon('clock')}${examLabel}</a>
           <a class="am-notes-link" href="notes.html">${icon('book')}知识点总结</a>
         </div>
       </section>
       <nav class="am-collections" aria-label="专项练习">
-        <button data-am="paper"><strong>考前练手卷</strong><span>全卷 ${paper.length} 题 · 按原顺序练习</span></button>
+        <button data-am="paper"><strong>考前练手卷</strong><span>全卷 ${paper.length} 题 · 逐题看解析</span></button>
         <button data-am="book"><strong>精算数学习题集</strong><span>${data.filter(q=>q.collection==='book').length} 道改编题 · 按专题选题</span></button>
         <button data-am="recall"><strong>2025 年 10 月回忆</strong><span>${recall.length} 道改编与进阶题</span></button>
       </nav>
@@ -422,14 +413,29 @@
     modules=[...new Set(data.map(q=>q.module))];
     recall=data.filter(q=>/2025\s*年\s*10\s*月回忆/.test(q.source)).map(q=>q.id);
     progress=validate(await window.StudyAccount.connect('am',{
-      guestKey:'actuary-am-progress-v1',blank,validate,
-      apply:obj=>{
+      guestKey,blank,validate,
+      apply:(obj,source)=>{
+        const next=validate(obj);
+        if (source==='storage' && progress) {
+          const saved=previousSession===undefined ? progress.session : previousSession;
+          if (JSON.stringify(next.session)===JSON.stringify(saved)) {
+            // A parallel exam tab updated the score or answer sheet only.
+            progress={...next,session:progress.session};
+            checkDeadline();
+            if (state==='home') home();
+            return;
+          }
+        }
         previousSession=undefined;
-        progress=validate(obj);
+        progress=next;
+        checkDeadline();
         Object.assign(filters,{scope:'all',module:'',source:'',level:'',text:'',page:0});
         go('home');
       }
     }));
+    checkDeadline();
+    document.addEventListener('visibilitychange',()=>{ if (!document.hidden) checkDeadline(); });
+    window.addEventListener('pagehide',()=>clearTimeout(examTimer));
     main.addEventListener('click',handle);
     main.addEventListener('input',e=>{
       if (e.target.id!=='am-search') return;

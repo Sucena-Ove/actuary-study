@@ -194,8 +194,11 @@ body:has(.am-shell){margin:0;background:#f3f9fc}
   .am-shell main .am-question-meta{gap:5px}
 }
 
-.am-notes-link{display:inline-flex;align-items:center;gap:8px;border-radius:11px;padding:9px 17px;color:#075a84;background:#fff;border:1px solid #a6d1e6;font-size:.92rem}
+.am-notes-link,.am-exam-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;line-height:1.4;border-radius:11px;padding:9px 17px;color:#075a84;background:#fff;border:1px solid #a6d1e6;font-size:.92rem}
 .am-notes-link:hover{background:#f4fbff}
+.am-exam-link{background:#154d75;border-color:#154d75;color:white;font-weight:650}
+.am-exam-link:hover{background:#0b3e61}
+.am-exam-link svg{color:#a7ebff}
 .am-collections{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 0}
 .am-shell main .am-collections button{background:#fff;align-items:flex-start;flex-direction:column;gap:3px;padding:15px 20px;text-align:left;position:relative;border-radius:15px;border-color:#cfe3ec}
 .am-collections button:after{content:"";position:absolute;top:calc(50% - 5px);right:22px;width:8px;height:8px;border:solid #3885aa;border-width:2px 2px 0 0;transform:rotate(45deg)}
@@ -229,8 +232,17 @@ body:has(.am-shell){margin:0;background:#f3f9fc}
 .am-filters #am-source{grid-column:1/-1}
 .am-clear{margin:0 0 0 4px;font-size:.8rem!important}
 .am-result-head{flex-wrap:wrap;gap:6px}
-.am-notes-link{padding:9px 12px;justify-content:center;font-size:.87rem}
+.am-notes-link,.am-exam-link{padding:9px 12px;font-size:.87rem}
 .am-origin{font-size:.78rem}
 .am-shell main .am-bar{font-size:.84rem}
 .am-shell main .am-controls{flex-wrap:wrap}
+}
+@media(max-width:540px){
+  .am-hero .am-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .am-shell main .am-hero :is(button,.am-notes-link,.am-exam-link){font-size:.85rem;padding:9px 3px}
+}
+@media(max-width:380px){
+  .am-hero .am-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .am-hero .am-exam-link{grid-column:1/-1;grid-row:1}
+  .am-hero .am-exam-link svg{display:block}
 }

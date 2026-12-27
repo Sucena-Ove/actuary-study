@@ -72,7 +72,7 @@ def build_actuarial(root, out, site_url, questions, write):
     paths = [practice/'vendor/waline/waline.css',practice/'comments.css',
              practice/'question-votes.css',assets/'account.css',assets/'am.css',
              practice/'comments-config.js',practice/'comments.js',practice/'question-votes.js',
-             assets/'account.js',folder/'bank.js',assets/'am.js']
+             assets/'account.js',folder/'bank.js',assets/'am-exam-core.js',assets/'am-progress.js',assets/'am.js']
     css = scripts = ''
     for path in paths:
         source = '../' + (path.parent.relative_to(out)/asset(path)).as_posix()
@@ -91,6 +91,18 @@ def build_actuarial(root, out, site_url, questions, write):
 <meta name="theme-color" content="#e2f5fc"><link rel="canonical" href="{url}">
 <link rel="icon" href="../assets/favicon.svg">{css}</head>
 <body>{body}{scripts}</body></html>''')
+    exam_files = [assets/'account.js',folder/'bank.js',assets/'am-exam-core.js',
+                  assets/'am-progress.js',assets/'am-exam.js']
+    exam_scripts = ''.join(f'<script src="../{path.parent.name}/{asset(path)}"></script>\n' for path in exam_files)
+    exam_style = ''.join(f'<link rel="stylesheet" href="../assets/{asset(assets/name)}">\n'
+                        for name in ('account.css','am.css','am-exam.css'))
+    exam_body = (root/'content/am-exam.html').read_text(encoding='utf8')
+    write('actuarial/exam.html',f'''<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>精算数学模拟考试 · 科目三 · 精算随身练</title>
+<meta name="description" content="精算数学模拟考试，40 道单选题，限时 4 小时。可选考前练手卷或随机组卷，交卷后查看成绩和逐题解析。">
+<meta name="theme-color" content="#e2f5fc"><link rel="canonical" href="{escape(site_url)}actuarial/exam.html">
+<link rel="icon" href="../assets/favicon.svg">{exam_style}</head><body>{exam_body}{exam_scripts}</body></html>''')
     for q in questions:
         num = q['id']
         write(f'questions/{num}.html',f'''<!doctype html><html lang="zh-CN">

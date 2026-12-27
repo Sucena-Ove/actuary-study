@@ -177,9 +177,10 @@
   }
   function replaceFromCloud(remote) {
     const clean = decoded(remote);
-    adapter.apply(clone(clean.data));
     copy = clean;
     refreshed();
+    // Applying an expired exam may immediately submit it against this version.
+    adapter.apply(clone(clean.data));
   }
   function message(text, error=false) {
     const node = modal.querySelector('[role=status]');
@@ -211,7 +212,7 @@
           html += '<p>云端记录 · '+counts(conflict.data)+'</p><p>两个设备都有更改。选择后会替换另一份记录，包括未完成的练习。</p>'+button('cloud','使用云端记录')+button('local','保留本页并上传');
         } else {
           html += button('sync','立即同步','study-solid');
-          if (!Object.keys(copy.data.stats).length && !copy.data.stars.length && !copy.data.session && read(adapter.guestKey)) {
+          if (!Object.keys(copy.data.stats).length && !copy.data.stars.length && !copy.data.session && !copy.data.exam && read(adapter.guestKey)) {
             html += button('guest','导入本机游客记录');
           }
         }
@@ -332,8 +333,13 @@
     else resume();
   });
   window.addEventListener('online',()=>flush().catch(()=>{}));
+  window.addEventListener('storage', event => {
+    if (member || switching || course!=='am' || event.key!==adapter.guestKey || !event.newValue) return;
+    // Events can be queued while the tab is hidden. Never restore an older answer sheet.
+    if (event.newValue===localStorage.getItem(adapter.guestKey)) adapter.apply(guest(),'storage');
+  });
   window.addEventListener('pagehide',()=>flush().catch(()=>{}));
-  window.StudyAccount = Object.freeze({connect, save, signedIn:!!member, ownerId:member?.memberId, open:()=>panel('login')});
+  window.StudyAccount = Object.freeze({connect, save, get status(){return status;}, signedIn:!!member, ownerId:member?.memberId, open:()=>panel('login')});
   setStatus(status);
   try {
     const notice = sessionStorage.getItem('study-message');

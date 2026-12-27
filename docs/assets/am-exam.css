@@ -1,0 +1,99 @@
+.ex-shell main{padding-bottom:30px}
+.ex-shell main h1{margin:0;font-size:clamp(22px,2.6vw,30px);line-height:1.45}
+.ex-shell .am-hero h1{font-size:clamp(32px,4vw,44px);margin:9px 0}
+.ex-banner{margin-bottom:20px}
+.ex-setup{padding:clamp(16px,3vw,32px)}
+.ex-modes{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:16px 0}
+.ex-modes label{display:flex;align-items:flex-start;cursor:pointer;gap:12px;border:1px solid #c9dfe9;padding:20px;border-radius:15px;transition:background .15s}
+.ex-modes label:has(:checked){border-color:#138bb4;background:#effaff;box-shadow:inset 0 0 0 1px #138bb4}
+.ex-modes input{accent-color:var(--blue);margin:5px 0 0;flex:none;width:18px;height:18px}
+.ex-modes b{display:block;font-size:18px;margin-bottom:6px;color:#10496b}
+.ex-modes small,.ex-hint,.ex-saved{font-size:14px;color:#4c6b7b;font-weight:400}
+.ex-rules{margin:20px auto;padding:20px 0;border-block:1px solid var(--line);font-size:15px}
+.ex-rules h3{margin:0 0 8px;font-size:17px}
+.ex-rules ul{padding-left:21px;color:#3d5b70}.ex-rules li+li{margin-top:5px}
+.ex-row,.ex-title,.ex-controls,.ex-legend,.ex-below{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.ex-row{flex-wrap:wrap}
+.ex-shell main button.ex-start{padding:13px 42px;font-size:17px}
+.ex-title{margin:24px 0 16px}
+.ex-title h1 span{font-weight:500;font-size:.75em}
+.ex-shell .ex-title+progress{width:100%;margin-bottom:20px}
+.ex-time{display:flex;gap:12px;align-items:center;color:#496675;font-size:14px}
+.ex-time strong{display:block;color:#07577d;letter-spacing:.04em;font-size:25px;font-variant-numeric:tabular-nums}
+.ex-time .urgent{color:#b73f30}
+.ex-layout{display:grid;grid-template-columns:minmax(0,1fr) 323px;gap:20px;align-items:start}
+.ex-left{min-width:0}
+.ex-item .ex-row>b{font-size:18px}
+.ex-shell .am-card .am-question{margin:12px 0 20px;font-weight:550;font-size:18px;line-height:1.85}
+.ex-below{margin-top:9px;color:var(--muted);font-size:14px}
+.ex-shell .ex-item{padding:clamp(16px,2.5vw,30px)}
+.ex-controls{margin:16px 0}
+.ex-shell .ex-controls button{min-width:105px}
+.ex-shell main .ex-flag{border-color:transparent;padding:7px 11px}
+.ex-shell main .ex-flag[aria-pressed=true]{background:#fff5e3;border-color:#e7c27b;color:#865a11}
+.ex-flag[aria-pressed=true] svg{fill:#ffd688}
+.ex-shell .ex-sheet{padding:20px;scroll-margin-top:14px;position:sticky;top:16px}
+.ex-sheet .ex-row span{font-size:14px;color:var(--muted)}
+.ex-legend{justify-content:flex-start;flex-wrap:wrap;font-size:13px;margin:14px 0;color:#516b7c}
+.ex-legend span{display:flex;align-items:center;gap:5px}
+.ex-legend span:before{content:"";background:#fff;color:var(--line);border:1px solid;width:11px;height:11px;border-radius:3px}
+.ex-legend .filled:before{background:#147fa7;color:#147fa7}
+.ex-legend .marked:before{background:#f4b94d;color:#f4b94d;border-radius:50%}
+.ex-legend .good:before{background:#9ddbc5;color:#9ddbc5}
+.ex-legend .bad:before{background:#f8aca1;color:#f8aca1}
+.ex-numbers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.ex-shell main .ex-numbers .ex-number{position:relative;min-height:40px;min-width:0;padding:6px 2px;border-radius:9px;font-size:15px;color:#345568;border-color:#d0e1eb}
+.ex-shell main .ex-numbers .filled{background:#10769f;border-color:#10769f;color:white}
+.ex-shell main .ex-numbers .good{background:#ddf6e9;color:#166249;border-color:#a1d8c4}
+.ex-shell main .ex-numbers .bad{background:#ffebe7;color:#a02d26;border-color:#f3c1bb}
+.ex-shell main .ex-numbers .ex-number:is([aria-current],:hover){outline:2px solid #094a6f;outline-offset:1px}
+.ex-number.marked:after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border:1px solid white;background:#eba52c;border-radius:50%}
+.ex-shell main button.ex-submit{margin-top:20px;width:100%;font-size:16px}
+.ex-shell .ex-saved{margin-top:10px;font-size:13px;text-align:center}
+.ex-shell main .ex-mobile{display:none}
+.ex-prompt{color:#183e56;border:1px solid var(--line);width:min(420px,92vw);max-height:90dvh;border-radius:18px;padding:24px;box-shadow:0 20px 80px #08426b2b}
+.ex-prompt p{margin:12px 0;color:#3b5869}
+.ex-prompt::backdrop{background:#0c394f66;backdrop-filter:blur(3px)}
+.ex-prompt .ex-row{margin-top:22px}
+.ex-prompt button{background:white;color:var(--blue);border:1px solid var(--line);padding:11px 21px;border-radius:10px}
+.ex-prompt .am-solid{color:white;background:var(--blue)}
+.ex-result .ex-total{color:var(--blue);font-size:20px}
+.ex-result .ex-total b{font-size:58px;line-height:1.4}
+.ex-result .ex-summary{font-size:17px;margin-bottom:18px}
+.ex-result .ex-hint{margin-top:16px}
+.ex-result .ex-saved{text-align:left}
+.ex-result .ex-hint a{text-decoration:underline;text-underline-offset:3px}
+.ex-modules{margin-top:18px}
+.ex-modules .ex-hint{margin:4px 0 15px}
+.ex-modules>div{display:grid;grid-template-columns:1fr 1fr;gap:0 25px}
+.ex-modules a{display:flex;justify-content:space-between;gap:6px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.ex-modules b{flex:none}
+.ex-review .am-options button[disabled]{opacity:1}
+.ex-review .am-options button small{white-space:nowrap}
+.ex-review h3{margin:16px 0 4px}
+@media(max-width:880px){
+ .ex-layout{grid-template-columns:1fr}
+ .ex-shell .ex-sheet{position:static}
+ .ex-shell main button.ex-mobile{display:inline-flex}
+ .ex-numbers{grid-template-columns:repeat(8,1fr)}
+ .ex-title{position:sticky;top:0;background:#eaf6fc;padding:10px 0;z-index:1;margin:5px 0 9px}
+ .ex-title h1 span{display:none}
+ .ex-shell .ex-sheet{scroll-margin-top:77px}
+}
+@media(max-width:680px){
+ .ex-modes{grid-template-columns:1fr;gap:10px}
+ .ex-modes label{padding:15px}
+ .ex-banner p{max-width:100%}
+ .ex-time{font-size:0;gap:0}.ex-time strong{font-size:20px}
+ .ex-numbers{grid-template-columns:repeat(5,1fr)}
+ .ex-shell main button.ex-start{width:100%}
+ .ex-shell .ex-title h1{font-size:18px}
+ .ex-shell .am-card .am-question{font-size:16px}
+ .ex-shell .ex-controls button{min-width:0;padding:10px 12px}
+ .ex-controls,.ex-title{gap:7px}
+ .ex-modules>div{grid-template-columns:1fr}
+ .ex-shell .ex-title button{padding:8px 10px}
+ .ex-shell .ex-sheet{padding:15px}
+ .ex-result .ex-summary{font-size:15px}
+ .ex-review .ex-title h1{font-size:16px}
+}
