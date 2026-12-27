@@ -59,12 +59,21 @@ ids=json.loads((ROOT/'comment-service'/'question-ids.json').read_text(encoding='
 if ids!={'ids':[q['id'] for q in bank['questions']],'am':[q['id'] for q in am]}:
     errors.append('Question discussion IDs do not match both practice banks')
 if set(ids['ids']) & set(ids['am']):errors.append('Overlapping question identifiers')
+answers=json.loads((ROOT/'comment-service'/'exam-answers.json').read_text(encoding='utf8'))
+if answers!={str(q['id']):q['answer'] for q in bank['questions']+am}:errors.append('Stale exam grading manifest')
 for q in am:
     if f'../actuarial/index.html?question={q["id"]}"' not in (DIST/'questions'/f'{q["id"]}.html').read_text(encoding='utf8'):
         errors.append(f'Incorrect actuarial question link {q["id"]}')
-for path in ['index.html','probability.html','practice/index.html','practice/exam.html','actuarial/index.html','actuarial/exam.html']:
+for path in ['index.html','probability.html','reports.html','practice/index.html','practice/exam.html','actuarial/index.html','actuarial/exam.html']:
     doc=(DIST/path).read_text(encoding='utf8')
     if 'data-study-account' not in doc or 'assets/account.js?' not in doc:errors.append('Missing shared account on '+path)
+    if path=='reports.html':
+        if 'noindex' not in doc:errors.append('Report page missing noindex')
+        order=[doc.find(name+'?v=') for name in ('account.js','am-exam-core.js','study-report-core.js','actuarial/bank.js','study-report.js')]
+        if min(order)<0 or order!=sorted(order):errors.append('Missing or misordered report scripts')
+    if path.startswith(('actuarial/','practice/')):
+        for name in ('answer-feedback.js','answer-feedback.css'):
+            if name+'?v=' not in doc:errors.append('Missing '+name+' on '+path)
     if path.startswith('practice/'):
         sequence = ['account.js','am-exam-core.js','vault.js']
         sequence += ['probability-shared.js','prob-exam.js','am-exam.js'] if path.endswith('/exam.html') else ['app.js']
@@ -76,7 +85,7 @@ for path in ['index.html','probability.html','practice/index.html','practice/exa
         sequence = [doc.find('/'+name+'?v=') for name in ('account.js','bank.js','am-exam-core.js','am-progress.js',entry)]
         if min(sequence)<0 or sequence!=sorted(sequence):errors.append('Missing or misordered study scripts on '+path)
 home=(DIST/'index.html').read_text(encoding='utf8')
-for target in ['practice/index.html','practice/exam.html','probability.html#knowledge-map','actuarial/index.html','actuarial/notes.html','actuarial/exam.html']:
+for target in ['reports.html','practice/index.html','practice/exam.html','probability.html#knowledge-map','actuarial/index.html','actuarial/notes.html','actuarial/exam.html']:
     if f'href="{target}"' not in home:errors.append('Missing home navigation to '+target)
 for name in ('am-coast.svg','prob-hills.svg'):
     if not (DIST/'assets'/name).is_file():errors.append('Missing course illustration '+name)

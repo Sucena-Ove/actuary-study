@@ -88,6 +88,7 @@
     try { history[add?'pushState':'replaceState']({am:state},'',url); } catch {}
   }
   function go(view,add=false) {
+    window.StudyFeedback?.stop();
     if (view==='home' && previousSession!==undefined) {
       progress.session=previousSession;
       previousSession=undefined;
@@ -102,6 +103,15 @@
   }
   function fromUrl() {
     const url=new URL(location.href);
+    if (url.searchParams.get('review')==='topics') {
+      const ids=window.StudyAccount.reviewSet('am').filter(id=>byId.has(id));
+      url.searchParams.delete('review');
+      history.replaceState(null,'',url);
+      go('home');
+      if(ids.length) start(ids,'考点复练');
+      else announce('复练题组已过期，请从我的成绩重新选择。');
+      return;
+    }
     const id=Number(url.searchParams.get('question'));
     const key = url.searchParams.get('source');
     filters.source=Object.hasOwn(collections,key) ? key : '';
@@ -154,6 +164,7 @@
         <div><span>已练 <b>${answered.length}</b> / ${data.length} 题</span>
         <progress value="${answered.length}" max="${data.length}" aria-label="已练题数"></progress>
         <span>最近作答正确率 <b>${answered.length ? Math.round(100*right/answered.length)+'%':'—'}</b></span></div>
+        <a href="../reports.html?subject=am" class="am-review-link">我的成绩</a>
         ${showResume?'<button class="am-resume" data-am="resume">'+icon('start')+'继续上次 · '+(s.index+1)+' / '+s.ids.length+'</button>':''}
       </section>
       <section class="am-library" id="am-library" aria-labelledby="am-heading">
@@ -307,6 +318,7 @@
     save();
     showQuestion();
     const verdict=main.querySelector('.am-verdict');
+    if (!skip) window.StudyFeedback?.play('am',ok,verdict);
     verdict.focus({preventScroll:true});
     if (verdict.getBoundingClientRect().bottom>window.innerHeight-90) verdict.scrollIntoView({block:'center'});
   }

@@ -122,7 +122,7 @@ about=about.replace('</article>','<h2>科目一 · 每日抽题与自由练习</
 about = about[:about.index('<h2>公开学习与本机进度')] + f"""
 <h2>科目三 · 精算数学</h2>
 <p><a href="actuarial/index.html">进入精算数学题库</a>。测试期间开放选题，无需密钥。可参加<a href="actuarial/exam.html">科三模拟考试</a>或查看<a href="actuarial/notes.html">精算数学知识点总结</a>。按《精算数学习题集》《寿险精算公式汇总》和 2025 年 10 月考试回忆的考点改编。另收录张云翼《精算师考试考前练手 · 精算数学》的 40 道五选一练习与配套解答，依原次序整理，个别条件与答案附复核说明。均为学习资料，非官方试卷。回忆中不完整的条件已在相应题目中说明。</p>
-<h2>学习账号与进度</h2><p>两科都可直接以游客身份练习，游客进度保存在本机浏览器。注册后，在同一个标签页内切换科目可共用登录状态。账号按科目分别同步练习、草稿、错题和收藏，登录不会自动上传游客记录。云端为空时可从练习页的账户窗口导入本机记录。换设备请等同步完成后再登录，发现进度冲突时可选择保留的版本。</p>
+<h2>学习账号与进度</h2><p>两科都可直接以游客身份练习，游客进度保存在本机浏览器。注册后，在同一个标签页内切换科目可共用登录状态。账号按科目分别同步练习、草稿、错题和收藏，登录不会自动上传游客记录。已交卷的答题卡和成绩按账号、科目分别保存，可在<a href="reports.html">我的成绩</a>中查看或选择导入本机游客模考记录。注销账号会删除云端的历次成绩。云端为空时可从练习页的账户窗口导入本机记录。换设备请等同步完成后再登录，发现进度冲突时可选择保留的版本。</p>
 <p>学习账户由 Netlify 与 Neon 提供服务，保存用户名、加盐密码摘要、登录会话摘要和学习记录，使用网络来源限频。关闭标签页后可能需重新登录。公共设备请主动退出。可在账户窗口改密或注销。暂不提供邮件找回，勿使用其他服务的密码。评论和题目评价保持匿名，学习账户不具备评论管理权限。科一每日抽题和密钥在浏览器管理，密钥不会随进度同步。</p>
 """ + about[about.index('<h2>资料与出处'):]
 about=about.replace('本网站没有服务器身份验证。','题库解锁没有服务器身份验证。')
@@ -142,6 +142,8 @@ if (source_dir/'vendor'/'waline').is_dir():
     shutil.copytree(source_dir/'vendor'/'waline',practice/'vendor'/'waline',dirs_exist_ok=True)
 if (HERE/'comment-service').is_dir():
     (HERE/'comment-service'/'question-ids.json').write_text(json.dumps({'ids':[q['id'] for q in questions],'am':[q['id'] for q in am]},separators=(',',':'))+'\n',encoding='utf-8')
+    (HERE/'comment-service'/'exam-extensions.json').write_text(json.dumps([q['id'] for q in questions if q['scope']!='core'],separators=(',',':'))+'\n',encoding='utf-8')
+    (HERE/'comment-service'/'exam-answers.json').write_text(json.dumps({q['id']:q['answer'] for q in questions+am},separators=(',',':'))+'\n',encoding='utf-8')
 if (source_dir/'games').is_dir():
     shutil.copytree(source_dir/'games',out/'games',dirs_exist_ok=True)
     pages.extend(site_url+p for p in ['games/index.html','games/wild-lasso/index.html'])
@@ -156,7 +158,7 @@ replacements={
 }
 for old,new in replacements.items():js=js.replace(old,new)
 hook="render();if(window.initializeCloud)initializeCloud()"
-replacement="render();var qp=new URLSearchParams(location.search),qid=Number(qp.get('question'));if(qp.has('question')&&byId.has(qid)){start([qid],'单题练习','ordered','all')}else if(qp.get('tag')&&hasFullAccess()){if(questionRankProof()){openQuestionCatalog({module:'',tag:qp.get('tag')})}else{progress.preferences=blank().preferences;progress.preferences.tag=qp.get('tag');persist();home();document.getElementById('filter-panel').scrollIntoView()}}"
+replacement="render();var qp=new URLSearchParams(location.search),qid=Number(qp.get('question'));if(qp.get('review')==='topics'){startReportReview()}else if(qp.has('question')&&byId.has(qid)){start([qid],'单题练习','ordered','all')}else if(qp.get('tag')&&hasFullAccess()){if(questionRankProof()){openQuestionCatalog({module:'',tag:qp.get('tag')})}else{progress.preferences=blank().preferences;progress.preferences.tag=qp.get('tag');persist();home();document.getElementById('filter-panel').scrollIntoView()}}"
 if hook not in js:raise RuntimeError('App startup hook changed; review static practice integration')
 js=js.replace(hook,replacement)
 shared_begin,shared_end='// BEGIN PROBABILITY SHARED','// END PROBABILITY SHARED'
@@ -190,14 +192,17 @@ for asset_name in ['style.css', 'vault.js', 'comments-config.js', 'comments.js',
     if asset_path.is_file():
         asset_revision=hashlib.sha256(asset_path.read_bytes()).hexdigest()[:12]
         practice_html=practice_html.replace(f'="{asset_name}"',f'="{asset_name}?v={asset_revision}"')
+feedback_css=f'<link rel="stylesheet" href="../assets/{asset(out/"assets/answer-feedback.css")}">'
+feedback_script=f'<script src="../assets/{asset(out/"assets/answer-feedback.js")}"></script>'
+practice_html=practice_html.replace('</head>',feedback_css+'</head>').replace('<script src="app.js?',feedback_script+'<script src="app.js?')
 practice_footer='<footer style="max-width:760px;margin:auto;padding:0 20px 100px;font-size:12px;color:#68766c"><a href="../about.html#contact">联系作者 / 题目反馈</a> · <a href="https://space.bilibili.com/247892366" rel="noopener noreferrer">B站 UID 247892366 ↗</a></footer>'
 write('practice/index.html',practice_html.replace('<nav id="nav">',practice_footer+'<nav id="nav">'))
 pages.append(site_url+'practice/index.html')
 exam_scripts=[out/'assets/account.js',out/'assets/am-exam-core.js',practice/'vault.js',
-              practice/'probability-shared.js',out/'assets/prob-exam.js',out/'assets/am-exam.js']
+              practice/'probability-shared.js',out/'assets/prob-exam.js',out/'assets/answer-feedback.js',out/'assets/am-exam.js']
 exam_js='\n'.join(f'<script src="../{p.parent.name}/{asset(p)}"></script>' for p in exam_scripts)
 exam_css='\n'.join(f'<link rel="stylesheet" href="../assets/{asset(out/"assets"/name)}">'
-                   for name in ('account.css','am.css','am-exam.css','prob-exam.css'))
+                   for name in ('account.css','am.css','am-exam.css','prob-exam.css','answer-feedback.css'))
 exam_body=(HERE/'content/am-exam.html').read_text(encoding='utf8').replace('科三题库','科一题库').replace('科目三 · 精算数学','科目一 · 概率论与数理统计')
 write('practice/exam.html',f'''<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -209,6 +214,19 @@ write('practice/exam.html',f'''<!doctype html><html lang="zh-CN"><head>
 pages.append(site_url+'practice/exam.html')
 build_actuarial(HERE,out,site_url,am,write)
 pages.extend(site_url+'actuarial/'+name+'.html' for name in ['index','notes','exam'])
+report_css=''.join(f'<link rel="stylesheet" href="assets/{asset(out/"assets"/name)}">' for name in ('account.css','home.css','study-report.css'))
+report_files=[out/'assets/account.js',out/'assets/am-exam-core.js',out/'assets/study-report-core.js',out/'actuarial/bank.js',out/'assets/study-report.js']
+report_js=''.join(f'<script src="{p.parent.name}/{asset(p)}"></script>' for p in report_files)
+write('reports.html',f'''<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="assets/favicon.svg"><link rel="canonical" href="{esc(site_url)}reports.html">
+<title>我的成绩 · 精算随身练</title>{report_css}</head>
+<body><header class="hub-header"><div class="hub-width"><a class="hub-brand" href="index.html"><span aria-hidden="true">Σ</span><div>精算随身练<small>ACTUARIAL STUDIES</small></div></a>
+<nav aria-label="成绩导航"><a href="index.html">学习首页</a><a href="#history">历次模考</a><a href="#accuracy">知识点正确率</a></nav>
+<button type="button" data-study-account>登录 / 注册</button></div></header>
+<main id="report" class="hub-width"><p class="rp-loading" role="status">正在载入我的成绩…</p><noscript>请开启 JavaScript 后查看成绩。</noscript></main>
+{report_js}</body></html>''')
 write('.nojekyll','')
 lastmod=bank.get('revisionDate',bank.get('date',datetime.date.today().isoformat()))
 write('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{esc(url)}</loc><lastmod>{esc(lastmod)}</lastmod></url>' for url in pages)+'</urlset>')

@@ -70,9 +70,9 @@ def build_actuarial(root, out, site_url, questions, write):
     assets = out/'assets'
     practice = out/'practice'
     paths = [practice/'vendor/waline/waline.css',practice/'comments.css',
-             practice/'question-votes.css',assets/'account.css',assets/'am.css',
+             practice/'question-votes.css',assets/'account.css',assets/'am.css',assets/'answer-feedback.css',
              practice/'comments-config.js',practice/'comments.js',practice/'question-votes.js',
-             assets/'account.js',folder/'bank.js',assets/'am-exam-core.js',assets/'am-progress.js',assets/'am.js']
+             assets/'account.js',folder/'bank.js',assets/'am-exam-core.js',assets/'am-progress.js',assets/'answer-feedback.js',assets/'am.js']
     css = scripts = ''
     for path in paths:
         source = '../' + (path.parent.relative_to(out)/asset(path)).as_posix()
@@ -92,10 +92,10 @@ def build_actuarial(root, out, site_url, questions, write):
 <link rel="icon" href="../assets/favicon.svg">{css}</head>
 <body>{body}{scripts}</body></html>''')
     exam_files = [assets/'account.js',folder/'bank.js',assets/'am-exam-core.js',
-                  assets/'am-progress.js',assets/'am-exam.js']
+                  assets/'am-progress.js',assets/'answer-feedback.js',assets/'am-exam.js']
     exam_scripts = ''.join(f'<script src="../{path.parent.name}/{asset(path)}"></script>\n' for path in exam_files)
     exam_style = ''.join(f'<link rel="stylesheet" href="../assets/{asset(assets/name)}">\n'
-                        for name in ('account.css','am.css','am-exam.css'))
+                        for name in ('account.css','am.css','am-exam.css','answer-feedback.css'))
     exam_body = (root/'content/am-exam.html').read_text(encoding='utf8')
     write('actuarial/exam.html',f'''<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

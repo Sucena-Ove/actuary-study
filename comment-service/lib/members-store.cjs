@@ -2,6 +2,7 @@
 
 const { randomBytes, createHmac } = require('node:crypto');
 const { Pool } = require('pg');
+const { examSheet, gradedSheet } = require('./exam-history.cjs');
 
 // Learning accounts never participate in Waline's first-user/administrator flow.
 const schema = [
@@ -22,6 +23,14 @@ const schema = [
      data jsonb NOT NULL CHECK (jsonb_typeof(data) = 'object'),
      updated_at timestamptz NOT NULL DEFAULT now(),
      PRIMARY KEY (member_id, subject)
+   )`,
+  // The primary key is also the seek index for newest-first, per-course pages.
+  `CREATE TABLE IF NOT EXISTS study_exam_history (
+     member_id uuid NOT NULL REFERENCES study_members(id) ON DELETE CASCADE,
+     subject text NOT NULL CHECK (subject IN ('probability', 'am')),
+     started_at bigint NOT NULL CHECK (started_at >= 0),
+     sheet jsonb NOT NULL CHECK (jsonb_typeof(sheet) = 'object' AND jsonb_typeof(sheet->'submittedAt') = 'number'),
+     PRIMARY KEY (member_id, subject, started_at)
    )`,
   `CREATE TABLE IF NOT EXISTS study_limits (
      key_hash text PRIMARY KEY, count integer NOT NULL, expires_at timestamptz NOT NULL
@@ -72,6 +81,13 @@ function memberStore(pool) {
 
   async function issue(client, id, digest) {
     await client.query('INSERT INTO study_sessions (member_id, token_hash) VALUES ($1, $2)', [id, digest]);
+  }
+
+  async function archive(client, id, subject, sheet) {
+    // First submitted version wins, including retries from a stale or offline tab.
+    await client.query(`INSERT INTO study_exam_history(member_id,subject,started_at,sheet)
+      VALUES ($1,$2,$3,$4) ON CONFLICT (member_id,subject,started_at) DO NOTHING`,
+    [id, subject, sheet.startedAt, JSON.stringify(gradedSheet(sheet))]);
   }
 
   // Password verification, throttling and validation happen outside the lock.
@@ -163,17 +179,65 @@ function memberStore(pool) {
         WHERE s.member_id=$1 AND s.token_hash=$2 AND s.expires_at>now()`, [id, digest, subject]);
       return rows[0];
     },
+    async history(id, digest, subject, { before, startedAt }) {
+      const pageSize = 50;
+      // Read the rolling pre-upgrade record and the archive in one snapshot.
+      // No writes on GET. A future progress update archives the old last exam.
+      const boundary = startedAt === undefined ? 'started_at < $4' : 'started_at = $4';
+      const { rows } = await pool.query(`
+        WITH active AS (
+          SELECT member_id FROM study_sessions
+          WHERE member_id=$1 AND token_hash=$2 AND expires_at>now()
+        )
+        SELECT true AS legacy, p.data->'exam' AS sheet
+          FROM active s LEFT JOIN study_progress p ON p.member_id=s.member_id AND p.subject=$3
+        UNION ALL
+        (SELECT false AS legacy, h.sheet FROM study_exam_history h
+          WHERE h.member_id=$1 AND h.subject=$3 AND ${boundary} AND EXISTS (SELECT 1 FROM active)
+          ORDER BY h.started_at DESC LIMIT $5)`,
+      [id, digest, subject, startedAt ?? before ?? Number.MAX_SAFE_INTEGER, pageSize + 1]);
+      if (!rows.length) return null;
+      const legacy = examSheet(subject, rows.find(row => row.legacy)?.sheet, true);
+      const items = rows.filter(row => !row.legacy).map(row => row.sheet);
+      if (legacy && legacy.submittedAt !== null && (before === undefined || legacy.startedAt < before) &&
+          (startedAt === undefined || legacy.startedAt === startedAt) &&
+          !items.some(sheet => sheet.startedAt === legacy.startedAt)) items.push(gradedSheet(legacy));
+      items.sort((a,b) => b.startedAt - a.startedAt);
+      const nextBefore = items.length > pageSize ? items[pageSize - 1].startedAt : null;
+      return { items: items.slice(0,pageSize), nextBefore };
+    },
+    async appendExam(id, digest, subject, exam) {
+      return withCurrentSession(id, digest, async client => {
+        // An old, not-yet-archived submission may race a retry from another tab.
+        const { rows } = await client.query(`SELECT data->'exam' AS exam FROM study_progress
+          WHERE member_id=$1 AND subject=$2 AND data->'exam'->>'startedAt'=$3`,
+        [id, subject, String(exam.startedAt)]);
+        const legacy = examSheet(subject, rows[0]?.exam, true);
+        await archive(client, id, subject, legacy && legacy.submittedAt !== null ? legacy : exam);
+        return true;
+      });
+    },
     async save(id, digest, subject, version, data) {
       // Version zero can only insert. Other versions can only update a matching
       // row, so concurrent writes on another device never silently win.
       const params = [id, subject, JSON.stringify(data)];
       return withCurrentSession(id, digest, async (client) => {
-        const result = version === 0
+        const { rows } = version === 0
           ? await client.query(`INSERT INTO study_progress(member_id, subject, version, data) VALUES ($1,$2,1,$3)
               ON CONFLICT (member_id, subject) DO NOTHING RETURNING version`, params)
-          : await client.query(`UPDATE study_progress SET version=version+1, data=$3, updated_at=now()
-              WHERE member_id=$1 AND subject=$2 AND version=$4 RETURNING version`, [...params, version]);
-        return result.rows[0];
+          : await client.query(`WITH prev AS (
+              SELECT data->'exam' AS exam FROM study_progress
+              WHERE member_id=$1 AND subject=$2 AND version=$4
+            )
+            UPDATE study_progress SET version=version+1, data=$3, updated_at=now()
+            WHERE member_id=$1 AND subject=$2 AND version=$4
+            RETURNING version,(SELECT exam FROM prev) AS previous`, [...params, version]);
+        if (!rows.length) return undefined;
+        const previous = examSheet(subject, rows[0].previous, true);
+        if (previous && previous.submittedAt !== null) await archive(client, id, subject, previous);
+        if (data.exam && data.exam.submittedAt !== null && (!previous || previous.submittedAt === null ||
+            previous.startedAt !== data.exam.startedAt)) await archive(client, id, subject, data.exam);
+        return { version: rows[0].version };
       });
     },
   };

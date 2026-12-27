@@ -61,7 +61,7 @@ def home_page(root, site_url, questions, am):
 <body><a class="hub-skip" href="#main">跳至正文</a>
 <header class="hub-header"><div class="hub-width">
 <a class="hub-brand" href="index.html"><span aria-hidden="true">Σ</span><div>精算随身练<small>ACTUARIAL STUDIES</small></div></a>
-<nav aria-label="主导航"><a aria-current="page" href="index.html">学习首页</a><a href="#topics">专题速查</a><a href="games/index.html">小游戏</a><a href="about.html">关于本站</a></nav>
+<nav aria-label="主导航"><a aria-current="page" href="index.html">学习首页</a><a href="reports.html">我的成绩</a><a href="#topics">专题速查</a><a href="games/index.html">小游戏</a><a href="about.html">关于本站</a></nav>
 <button type="button" data-study-account>登录 / 注册</button>
 </div></header>
 <main class="hub-width" id="main">

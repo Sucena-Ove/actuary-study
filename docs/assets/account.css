@@ -37,3 +37,5 @@
 @media(max-width:760px){.study-courses{gap:10px;margin-top:20px}.study-courses a{padding:14px}.study-courses a:last-child{background-image:none}.study-courses b{font-size:17px}.study-courses span{font-size:13px}}
 @media(max-width:530px){.study-courses{grid-template-columns:1fr}.study-courses a{padding:12px 18px}.study-courses a:last-child{background-image:url('am-coast.svg');background-position:right -35px center;background-size:auto 106%}.study-account-nav{gap:8px}.study-account-nav a{font-size:13px}.study-account-nav [data-study-account]{padding:8px 10px;font-size:13px;max-width:27vw}.study-header{padding:14px 12px;gap:6px;flex-wrap:wrap}.study-header .brand{font-size:15px;gap:6px}.study-header .logo{width:33px;height:36px;font-size:24px}.study-header .brand small{font-size:11px;letter-spacing:0}}
 @media(max-width:350px){.study-courses a:last-child{background-position:right -74px center}}
+.study-member .study-reports{display:block;text-align:center;background:#eef7fa;color:#075b80;padding:11px;border-radius:10px;font-size:14px;margin-top:12px;text-decoration:none}
+.study-member .study-reports:hover{text-decoration:underline;text-underline-offset:3px}

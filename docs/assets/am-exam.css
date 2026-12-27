@@ -62,6 +62,8 @@
 .ex-result .ex-summary{font-size:17px;margin-bottom:18px}
 .ex-result .ex-hint{margin-top:16px}
 .ex-result .ex-saved{text-align:left}
+.ex-report-links{display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:15px;font-size:15px}
+.ex-report-links a,.ex-rules a{text-decoration:underline;text-underline-offset:4px}
 .ex-result .ex-hint a{text-decoration:underline;text-underline-offset:3px}
 .ex-modules{margin-top:18px}
 .ex-modules .ex-hint{margin:4px 0 15px}

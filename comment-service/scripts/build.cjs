@@ -17,7 +17,15 @@ function patchAdminBundle(source) {
 function build() {
   const root = path.join(__dirname, '..');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'question-ids.json'), 'utf8'));
-  const { all: ids } = questionSets(manifest);
+  const { all: ids, probability } = questionSets(manifest);
+  const answers = JSON.parse(fs.readFileSync(path.join(root, 'exam-answers.json'), 'utf8'));
+  if (Object.keys(answers).length !== ids.length || ids.some(id => !Number.isInteger(answers[id]) ||
+      answers[id] < 0 || answers[id] >= (id >= 3401 && id <= 3440 ? 5 : 4))) {
+    throw new Error('Missing or invalid answer in the grading manifest');
+  }
+  const extensions = JSON.parse(fs.readFileSync(path.join(root, 'exam-extensions.json'), 'utf8'));
+  if (!Array.isArray(extensions) || extensions.some(id => !probability.has(id)) ||
+      new Set(extensions).size !== extensions.length) throw new Error('Invalid probability extension IDs');
   const verifiers = validateVerifiers(JSON.parse(fs.readFileSync(path.join(root, 'study-access-verifiers.json'), 'utf8')));
   if (!verifiers.length) throw new Error('At least one study access verifier is required for rankings');
   const admin = patchAdminBundle(fs.readFileSync(require.resolve('@waline/admin'), 'utf8'));

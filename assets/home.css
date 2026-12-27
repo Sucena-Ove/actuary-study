@@ -6,6 +6,7 @@ a{color:inherit;text-decoration:none}
 [hidden]{display:none!important}
 a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #e89840;outline-offset:3px}
 .hub-width{width:min(1110px,92%);margin:auto}
+.hub-header nav{flex-wrap:wrap}
 .hub-skip{position:absolute;left:-800px}.hub-skip:focus{top:2px;left:10px;background:white}
 .hub-header{border-bottom:1px solid var(--line);background:white}
 .hub-header .hub-width,.hub-header nav,.hub-brand,.hub-heading,.hub-find,.hub-find label,.hub-actions a,.hub-resource,footer .hub-width,footer nav{display:flex;align-items:center}

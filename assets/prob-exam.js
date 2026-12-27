@@ -84,7 +84,7 @@
         <a href="../about.html#contact">联系作者</a></section>`;
       const banner=open?'50 道单选题　·　180 分钟　·　满分 100 分':size?'今日卷 '+size+' 题　·　'+duration(size)+'　·　百分制':'每日抽题模考　·　密钥解锁完整卷';
       const blocked=stale ? '<p class="prob-notice">'+(old.submittedAt!==null?'上次成绩为 '+session.engine.result(old).score+' 分。':'上次考试仍在计时。')+
-        (old.mode==='daily'?'上次试卷不属于本机今天的题组。':'完整试卷需要在本机验证密钥。')+'解锁后可查看。开始新考试将替换原答题卡。</p>':'';
+        (old.mode==='daily'?'上次试卷不属于本机今天的题组。':'完整试卷需要在本机验证密钥。')+'解锁后可查看。'+(old.submittedAt===null?'开始新考试将替换未交卷的答题卡。':'已交卷的成绩可在「我的成绩」查看。')+'</p>':'';
       return {mode:selected,banner,html:blocked+intro,open,point:open?'每题 2 分。':'按答对比例折算为百分制。'};
     }
     function subscribe(refresh) {

@@ -3,6 +3,7 @@
   'use strict';
   const authKey = 'study-member-v1';
   const prefix = 'study-copy-v1:';
+  const reportURL = document.currentScript?.src ? new URL('../reports.html',document.currentScript.src).href : 'reports.html';
   const local = location.origin === 'http://127.0.0.1:8892';
   const base = (local ? 'http://127.0.0.1:8893' : 'https://sucena-actuary-comments.netlify.app') + '/.netlify/functions/members/';
   const clone = obj => JSON.parse(JSON.stringify(obj));
@@ -70,6 +71,94 @@
     catch (_) { setStatus('浏览器空间不足，请在离开前同步。',true); }
   }
   const progressPath = () => 'progress?subject=' + course;
+  // Keep completed sheets out of the rolling progress record. Guest archives
+  // stay on this device. Pending member uploads are isolated by account and tab.
+  const subjects = {am:'actuary-am-progress-v1',probability:'actuary-mobile-400-v1'};
+  const archiveKey = (subject,guest=false) => 'study-sheets-v1:'+
+    (!member || guest ? 'guest' : member.memberId)+':'+subject;
+  function sheets(subject,asGuest=false) {
+    const data=read(archiveKey(subject,asGuest),!!member && !asGuest);
+    return Array.isArray(data)?data:[];
+  }
+  function writeSheets(subject,items) {
+    try {
+      const store=member?sessionStorage:localStorage;
+      if (items.length) store.setItem(archiveKey(subject),JSON.stringify(items));
+      else store.removeItem(archiveKey(subject));
+      return true;
+    } catch (_) { setStatus('浏览器空间不足，模考记录可能未保存。',true); return false; }
+  }
+  function guestHistory(subject) {
+    const last=read(subjects[subject])?.exam;
+    return [...sheets(subject,true),last].filter(s=>s?.submittedAt!=null);
+  }
+  // A one-use selection, scoped to this tab and its account. Practice pages
+  // still enforce their usual question and daily draw permissions.
+  function reviewSet(subject) {
+    const batch=read('study-review-set',true);
+    if (!batch || batch.subject!==subject || batch.owner!==(member?.memberId||'guest') ||
+        !Number.isSafeInteger(batch.created) || Math.abs(Date.now()-batch.created)>600000 ||
+        !Array.isArray(batch.ids)) return [];
+    sessionStorage.removeItem('study-review-set');
+    return [...new Set(batch.ids.filter(Number.isSafeInteger))];
+  }
+  function remember(subject,exam) {
+    if (exam?.submittedAt==null || !Number.isSafeInteger(exam.startedAt)) return;
+    const items=sheets(subject);
+    if (!items.some(s=>s?.startedAt===exam.startedAt)) writeSheets(subject,[exam,...items]);
+  }
+  const syncing=new Map();
+  async function sendSheets(subject) {
+    if (!member || switching) return;
+    if (syncing.has(subject)) return syncing.get(subject);
+    const task=(async()=>{
+      while (!switching) {
+        const exam=sheets(subject)[0];
+        if (!exam) break;
+        await sessionRequest('history?subject='+subject,{exam});
+        if (!writeSheets(subject,sheets(subject).filter(s=>s.startedAt!==exam.startedAt))) break;
+      }
+    })();
+    syncing.set(subject,task);
+    try { await task; } finally { syncing.delete(subject); }
+  }
+  function retrySheets() {
+    if (!member) return;
+    for (const subject of Object.keys(subjects)) {
+      if (sheets(subject).length) sendSheets(subject).catch(()=>setStatus('模考成绩待同步，请保持标签页打开，联网后在「我的成绩」重试。',true));
+    }
+  }
+  async function history(subject,startedAt) {
+    if (!Object.hasOwn(subjects,subject)) throw new Error('未知科目');
+    const matches = s=>s?.submittedAt!=null && (startedAt==null || s.startedAt===startedAt);
+    if (!member) return {items:guestHistory(subject).filter(matches),pending:false};
+    const local=()=>[...sheets(subject),read(prefix+member.memberId+':'+subject,true)?.data?.exam].filter(matches);
+    const items=[];
+    // A failed upload must not prevent reading older results from the server.
+    if (sheets(subject).length) {
+      try { await sendSheets(subject); } catch (_) { /* Include the pending sheet below. */ }
+    }
+    try {
+      let cursor=null;
+      do {
+        const page=await sessionRequest('history?subject='+subject+
+          (startedAt!=null?'&startedAt='+encodeURIComponent(startedAt):cursor?'&before='+cursor:''));
+        items.push(...page.items);
+        if (cursor && page.nextBefore>=cursor) throw new Error('请重新载入成绩。');
+        cursor=page.nextBefore;
+      } while (cursor && startedAt==null);
+      return {items:items.concat(local()),pending:sheets(subject).length>0};
+    } catch (err) {
+      const fallback=items.concat(local());
+      if (!fallback.length) throw err;
+      return {items:fallback,pending:true};
+    }
+  }
+  async function importHistory(subject,exams) {
+    if (!member || !Object.hasOwn(subjects,subject)) throw new Error('请先登录。');
+    for (const exam of exams) remember(subject,exam);
+    await sendSheets(subject);
+  }
   function guest() {
     try {
       const raw = localStorage.getItem(adapter.guestKey);
@@ -90,7 +179,11 @@
   async function connect(subject, options) {
     course = subject;
     adapter = options;
-    if (!member) return guest();
+    if (!member) {
+      const data=guest();
+      remember(course,data.exam);
+      return data;
+    }
     key = prefix + member.memberId + ':' + course;
     const pending = read(key, true);
     if (pending?.dirty) {
@@ -125,6 +218,10 @@
   function save(data) {
     if (switching || !adapter) return;
     if (!member) {
+      if (data.exam?.submittedAt!=null && data.exam.startedAt!==lastGuestExam) {
+        remember(course,data.exam);
+        lastGuestExam=data.exam.startedAt;
+      }
       try { localStorage.setItem(adapter.guestKey,JSON.stringify(data)); }
       catch (_) { setStatus('本机空间不足，练习记录未保存。',true); }
       return;
@@ -132,10 +229,17 @@
     if (!copy) return;
     const clean = adapter.validate(data);
     if (JSON.stringify(copy.data) === JSON.stringify(clean)) return;
+    const completed=clean.exam?.submittedAt!=null &&
+      (copy.data.exam?.submittedAt==null || copy.data.exam.startedAt!==clean.exam.startedAt);
+    if (completed) remember(course,clean.exam);
     copy.data = clone(clean);
     copy.dirty = true;
     storeCopy();
     schedule();
+    if (completed) {
+      // Flush immediately on submission, even if the next action is another paper.
+      flush().then(()=>sendSheets(course)).catch(()=>retrySheets());
+    }
   }
   async function flush() {
     clearTimeout(debounce);
@@ -146,6 +250,10 @@
         while (copy.dirty && !switching) {
           const data = copy.data;
           const result = await sessionRequest(progressPath(), {version:copy.version,data}, 'PUT');
+          if (data.exam?.submittedAt!=null && sheets(course).length) {
+            // The server persists this sheet in the same transaction as the save.
+            writeSheets(course,sheets(course).filter(s=>s.startedAt!==data.exam.startedAt));
+          }
           copy.version = result.version;
           copy.dirty = copy.data !== data;
           storeCopy();
@@ -224,6 +332,8 @@
          password('newPassword','新密码（10–128 个字符）','new-password')+password('repeat','再次输入新密码','new-password'),'改密并退出其他设备')+'</details>'+
         '<details><summary>注销学习账户</summary>'+form('delete','<p>永久删除该账户及两科的云端记录。匿名评论和本机游客记录保留。</p>'+password('currentPassword','输入密码以确认','current-password'),'注销并删除学习记录')+'</details>';
     }
+    const subject=course || (document.body.dataset?.course==='am'||location.pathname?.includes('/actuarial/')?'am':'probability');
+    html += '<a class="study-reports" href="'+safe(reportURL)+'?subject='+subject+'">我的成绩 · 历次模考与知识点正确率</a>';
     modal.innerHTML = html + '<p role="status" aria-live="polite"></p>';
     if (notice) message(notice);
     if (!modal.open) modal.showModal();
@@ -243,6 +353,7 @@
   }
   async function finishWrites() {
     await flush();
+    if (member) for (const subject of Object.keys(subjects)) await sendSheets(subject);
     if (copy?.dirty) throw new Error('本页仍有未同步记录，请先处理同步冲突。');
   }
   modal.addEventListener('submit',event => {
@@ -270,6 +381,7 @@
     });
   });
   function clearCopies() {
+    for (const subject of Object.keys(subjects)) sessionStorage.removeItem(archiveKey(subject));
     sessionStorage.removeItem('actuary-study-daily-goal-v1:'+member.memberId);
     for (const subject of ['am','probability']) sessionStorage.removeItem(prefix+member.memberId+':'+subject);
   }
@@ -283,8 +395,8 @@
     guard(async () => {
       if (action === 'logout') {
         try { await finishWrites(); } catch (_) { /* Check both subjects below. */ }
-        const unsaved = ['am','probability'].filter(subject => subject===course ?
-          copy?.dirty : read(prefix+member.memberId+':'+subject,true)?.dirty);
+        const unsaved = ['am','probability'].filter(subject => sheets(subject).length || (subject===course ?
+          copy?.dirty : read(prefix+member.memberId+':'+subject,true)?.dirty));
         if (unsaved.length) {
           const names = unsaved.map(value=>value==='am'?'科目三':'科目一').join('、');
           if (!confirm(names+'还有未同步的记录。取消后可回到该科目同步。仍然退出并丢弃未同步的更改？')) {panel();return;}
@@ -332,15 +444,17 @@
     if (document.hidden) flush().catch(()=>{});
     else resume();
   });
-  window.addEventListener('online',()=>flush().catch(()=>{}));
+  window.addEventListener('online',()=>flush().catch(()=>{}).finally(retrySheets));
   window.addEventListener('storage', event => {
     if (member || switching || !['am','probability'].includes(course) || !adapter || event.key!==adapter.guestKey || !event.newValue) return;
     // Events can be queued while the tab is hidden. Never restore an older answer sheet.
     if (event.newValue===localStorage.getItem(adapter.guestKey)) adapter.apply(guest(),'storage');
   });
   window.addEventListener('pagehide',()=>flush().catch(()=>{}));
-  window.StudyAccount = Object.freeze({connect, save, get status(){return status;}, signedIn:!!member, ownerId:member?.memberId, open:()=>panel('login')});
+  let lastGuestExam;
+  window.StudyAccount = Object.freeze({connect, save, history, guestHistory, importHistory, reviewSet, get status(){return status;}, signedIn:!!member, ownerId:member?.memberId, open:()=>panel('login')});
   setStatus(status);
+  retrySheets();
   try {
     const notice = sessionStorage.getItem('study-message');
     if (notice) { sessionStorage.removeItem('study-message'); panel('login',notice); }

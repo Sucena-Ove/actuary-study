@@ -105,6 +105,22 @@
       return exam;
     }
 
+    // Read grading snapshots only from history. Editable progress must never
+    // carry a proposed grading result back to the server.
+    function archived(raw) {
+      const exam=validate(raw);
+      if (!exam || exam.submittedAt===null) return null;
+      const ids=raw.correctIds;
+      if (Array.isArray(ids) && ids.length<=exam.ids.length && new Set(ids).size===ids.length &&
+          ids.every(id=>exam.ids.includes(id) && Number.isInteger(exam.answers[id]))) {
+        exam.correctIds=ids.slice();
+      }
+      return exam;
+    }
+    function isCorrect(exam,id) {
+      return exam.correctIds ? exam.correctIds.includes(id) : exam.answers[id]===byId.get(id).answer;
+    }
+
     function remaining(exam, now = Date.now()) {
       if (!exam || exam.submittedAt !== null) return 0;
       return Math.max(0, Math.min(exam.deadline - exam.startedAt, exam.deadline - now));
@@ -117,7 +133,7 @@
       for (const id of exam.ids) {
         const answer = exam.answers[id];
         if (!Number.isInteger(answer) || answer < 0) blank.push(id);
-        else if (answer === byId.get(id).answer) correct++;
+        else if (isCorrect(exam,id)) correct++;
         else wrong.push(id);
       }
       return {correct, wrong, blank, score:Math.round(correct * 1000 / exam.ids.length) / 10};
@@ -152,7 +168,7 @@
       }
       return graded;
     }
-    return Object.freeze({start, validate, remaining, submit, result});
+    return Object.freeze({start, validate, archived, isCorrect, remaining, submit, result});
   }
   return Object.freeze({create, createProbability});
 });

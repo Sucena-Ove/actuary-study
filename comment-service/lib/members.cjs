@@ -3,11 +3,13 @@
 const { randomBytes, randomUUID, randomInt, createHash, scrypt, timingSafeEqual } = require('node:crypto');
 const { isIP } = require('node:net');
 const { promisify } = require('node:util');
+const { examSheet } = require('./exam-history.cjs');
 
 const base = '/.netlify/functions/members/';
 const methods = new Map(Object.entries({
   health: ['GET'], login: ['POST'], register: ['POST'], logout: ['POST'],
   password: ['POST'], delete: ['POST'], me: ['GET'], progress: ['GET', 'PUT'],
+  history: ['GET', 'POST'],
 }));
 const subjects = new Set(['am', 'probability']);
 const maxData = 1024 * 1024;
@@ -57,6 +59,18 @@ function validProgress(data) {
   return true;
 }
 
+function validQuery(route, method, query) {
+  const keys = Object.keys(query);
+  if (route !== 'progress' && route !== 'history') return !keys.length;
+  if (!Object.hasOwn(query, 'subject') || !subjects.has(query.subject)) return false;
+  if (keys.length === 1) return true;
+  if (route !== 'history' || method !== 'GET' || keys.length !== 2) return false;
+  const which = keys.find(key => key !== 'subject');
+  const cursor = query[which];
+  return ['before','startedAt'].includes(which) && typeof cursor === 'string' &&
+    /^(?:0|[1-9]\d{0,15})$/.test(cursor) && Number.isSafeInteger(Number(cursor));
+}
+
 function membersHandler(getStore, siteOrigin = 'https://sucena-ove.github.io') {
   return async function handle(event) {
     const headers = Object.fromEntries(Object.entries(event.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));
@@ -86,16 +100,16 @@ function membersHandler(getStore, siteOrigin = 'https://sucena-ove.github.io') {
       const subject = query.subject;
       if (Object.entries(event.multiValueQueryStringParameters || {}).some(([key, v]) =>
         !Array.isArray(v) || v.length !== 1 || v[0] !== query[key]) ||
-        (route === 'progress' ? Object.keys(query).length !== 1 || !subjects.has(subject) : Object.keys(query).length)) {
-        return fail(400, '请指定正确的科目。');
+        !validQuery(route, method, query)) {
+        return fail(400, '科目或查询参数无效。');
       }
       if (route === 'health') return send(200, { ok: true, service: 'study-members' });
       const ip = headers['x-nf-client-connection-ip'] || event.requestContext?.identity?.sourceIp;
       if (!ip || !isIP(ip)) return unavailable();
       let body;
       if (method !== 'GET' && route !== 'logout') {
-        body = readBody(event, headers, route === 'progress' ? maxData + 128 : 2048);
-        if (body === 'large') return fail(413, '数据过大，单科进度上限为 1 MB。');
+        body = readBody(event, headers, route === 'progress' ? maxData + 128 : route === 'history' ? 8192 : 2048);
+        if (body === 'large') return fail(413, route === 'progress' ? '数据过大，单科进度上限为 1 MB。' : '请求数据过大。');
         if (!body) return fail(400, '请求内容有误。');
       }
       const store = getStore();
@@ -155,12 +169,32 @@ function membersHandler(getStore, siteOrigin = 'https://sucena-ove.github.io') {
         return send(200, { ...identity, token });
       }
       if (!await store.allow('progress:' + member.id, 180, 60)) return limited();
+      if (route === 'history') {
+        if (method === 'GET') {
+          const page = await store.history(member.id, digest, subject, {
+            before: query.before === undefined ? undefined : Number(query.before),
+            startedAt: query.startedAt === undefined ? undefined : Number(query.startedAt),
+          });
+          return page ? send(200, page) : fail(401, expired);
+        }
+        const exam = examSheet(subject, body.exam);
+        if (Object.keys(body).length !== 1 || !exam || exam.submittedAt === null) {
+          return fail(400, '请提交该科目已交卷的有效答题卡。');
+        }
+        return await store.appendExam(member.id, digest, subject, exam)
+          ? send(200, { ok: true }) : fail(401, expired);
+      }
       if (method === 'GET') {
         const current = await store.read(member.id, digest, subject);
         return current ? send(200, current) : fail(401, expired);
       }
       if (Object.keys(body).length !== 2 || !Number.isInteger(body.version) || body.version < 0 ||
           body.version >= 2147483647 || !validProgress(body.data)) return fail(400, '学习记录格式有误。');
+      if (body.data.exam != null) {
+        const exam = examSheet(subject, body.data.exam);
+        if (!exam) return fail(400, '该科目答题卡格式有误。');
+        body.data.exam = exam;
+      }
       if (Buffer.byteLength(JSON.stringify(body.data)) > maxData) return fail(413, '单科进度上限为 1 MB。');
       const saved = await store.save(member.id, digest, subject, body.version, body.data);
       if (saved === null) return fail(401, expired);
