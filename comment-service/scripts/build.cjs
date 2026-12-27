@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { validateVerifiers } = require('../lib/question-votes.cjs');
+const { validateVerifiers, questionSets } = require('../lib/question-votes.cjs');
 
 // @waline/admin 0.36.0 concatenates SITE_URL and the thread path. Our thread
 // already contains /actuary-study, so resolve only the fixed question format.
@@ -17,8 +17,7 @@ function patchAdminBundle(source) {
 function build() {
   const root = path.join(__dirname, '..');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'question-ids.json'), 'utf8'));
-  const ids = Array.isArray(manifest) ? manifest : manifest.ids;
-  if (!ids?.length || new Set(ids).size !== ids.length || ids.some((id) => !Number.isSafeInteger(id) || id < 1)) throw new Error('Invalid question manifest');
+  const { all: ids } = questionSets(manifest);
   const verifiers = validateVerifiers(JSON.parse(fs.readFileSync(path.join(root, 'study-access-verifiers.json'), 'utf8')));
   if (!verifiers.length) throw new Error('At least one study access verifier is required for rankings');
   const admin = patchAdminBundle(fs.readFileSync(require.resolve('@waline/admin'), 'utf8'));

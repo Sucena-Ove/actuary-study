@@ -1,0 +1,39 @@
+[data-study-account],.study-member button{cursor:pointer;font:inherit;font-size:14px;border:1px solid #b2d8e8;border-radius:10px;background:#f1faff;color:#085f87;line-height:1.4;min-height:40px;padding:9px 15px}
+[data-study-account]{display:block;max-width:min(38vw,194px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-study-account].study-alert{background:#fff6e5;color:#905522;border-color:#e6c593}
+.study-member{box-sizing:border-box;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif;padding:26px;width:min(425px,94vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #cfe3ee;border-radius:22px;background:white;color:#143a50;box-shadow:0 24px 120px #0734473d}
+.study-member *{box-sizing:border-box}
+.study-member::backdrop{background:#0b344f65;backdrop-filter:blur(3px)}
+.study-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.study-title h2{font:700 22px/1.4 system-ui,"Microsoft YaHei",sans-serif;color:#11394f;margin:0}
+.study-title button{font:24px/1 system-ui;padding:0 11px;background:white;border-color:transparent}
+.study-member p{font-size:14px;line-height:1.7;margin:10px 0;color:#4c697b;overflow-wrap:anywhere}
+.study-member label{display:block;font-size:14px;margin:14px 0 5px}
+.study-member input{font:16px/1.6 system-ui;width:100%;margin-top:5px;display:block;border:1px solid #b2cedc;border-radius:10px;padding:9px 12px;background:#fbfdff;color:#153f54}
+.study-member input::placeholder{font-size:14px;color:#607b8d}
+.study-member .study-solid,.study-member [type=submit]{background:#086895;color:white;width:100%;border-color:transparent;padding:11px 15px}
+.study-member [type=submit]{margin-top:14px;font-size:16px}
+.study-member [data-operation=delete] [type=submit]{background:#9f3941}
+.study-member .study-link{width:100%;margin-top:7px;border:none;background:transparent}
+.study-member details{border-top:1px solid #dbeaf0;padding:12px 0;margin-top:12px}
+.study-member summary{cursor:pointer;font-size:15px}
+.study-member button:disabled{opacity:.55;cursor:wait}
+.study-member .study-error{color:#a1343b}
+.study-member [role=status]:empty{display:none}
+.study-member :focus-visible,[data-study-account]:focus-visible{outline:3px solid #59bce1;outline-offset:2px}
+.study-sync{padding:16px;border:1px solid #d0e4ee;border-radius:14px;background:#f2faff;margin:16px 0}
+.study-sync button+button{margin-top:8px}
+.study-account-nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+.study-account-nav a{color:#0d648d;text-underline-offset:4px;font-size:14px}
+.study-courses{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:28px auto 0}
+.study-courses a{position:relative;padding:18px 24px;border-radius:16px;text-decoration:none;border:1px solid #c9dccd;color:#1c513f;background:#e9f2ea;display:block;overflow:hidden;line-height:1.55}
+.study-courses a:last-child{background:#e2f5fc url('am-coast.svg') right -18px center / auto 115% no-repeat;color:#104e73;border-color:#b5dfef}
+.study-courses a:hover{border-color:currentColor;box-shadow:0 5px 15px #24576c14}
+.study-courses b,.study-courses span{position:relative;display:block}
+.study-courses span{font-size:14px}
+.study-courses b{font-size:clamp(18px,2vw,23px);margin:2px 0 3px}
+.study-courses+.hero{padding-top:44px}
+@media(max-width:900px){.study-courses a:last-child{background-position:right -60px center;background-size:auto 97%}}
+@media(max-width:760px){.study-courses{gap:10px;margin-top:20px}.study-courses a{padding:14px}.study-courses a:last-child{background-image:none}.study-courses b{font-size:17px}.study-courses span{font-size:13px}}
+@media(max-width:530px){.study-courses{grid-template-columns:1fr}.study-courses a{padding:12px 18px}.study-courses a:last-child{background-image:url('am-coast.svg');background-position:right -35px center;background-size:auto 106%}.study-account-nav{gap:8px}.study-account-nav a{font-size:13px}.study-account-nav [data-study-account]{padding:8px 10px;font-size:13px;max-width:27vw}.study-header{padding:14px 12px;gap:6px;flex-wrap:wrap}.study-header .brand{font-size:15px;gap:6px}.study-header .logo{width:33px;height:36px;font-size:24px}.study-header .brand small{font-size:11px;letter-spacing:0}}
+@media(max-width:350px){.study-courses a:last-child{background-position:right -74px center}}

@@ -7,6 +7,19 @@ const RANK_ROUTE = '/api/question-rank';
 const CATALOG_ROUTE = '/api/question-catalog';
 const HEX_32 = /^[a-f0-9]{64}$/;
 
+function questionSets(manifest) {
+  const ids = Array.isArray(manifest) ? manifest : manifest?.ids;
+  const am = Array.isArray(manifest) || manifest?.am === undefined ? [] : manifest.am;
+  if (!Array.isArray(ids) || !ids.length || !Array.isArray(am) ||
+      ids.some((id) => !Number.isSafeInteger(id) || id < 1) ||
+      am.some((id) => !Number.isSafeInteger(id) || id < 3001 || id > 3399)) {
+    throw new Error('Invalid question manifest');
+  }
+  const all = [...ids, ...am];
+  if (new Set(all).size !== all.length) throw new Error('Duplicate or overlapping question IDs');
+  return { all, probability: new Set(ids) };
+}
+
 function validateVerifiers(manifest = { version: 1, sha256: [] }) {
   if (manifest?.version !== 1 || !Array.isArray(manifest.sha256) || manifest.sha256.length > 500 ||
       manifest.sha256.some((hash) => typeof hash !== 'string' || !HEX_32.test(hash))) {
@@ -28,13 +41,15 @@ const result = (statusCode, body, headers = {}) => ({ statusCode, headers: { 'co
 const error = (status, message, headers) => result(status, { errno: status, errmsg: message }, headers);
 
 function createVoteGateway({ config, store, readBody }) {
+  // The unlocked catalog and rankings are exclusive to probability questions.
+  const probabilityIds = config.probabilityIds ?? config.questionIds;
   return async function votes({ event, headers, method, route }) {
     const query = event.queryStringParameters || {};
     if (route === CATALOG_ROUTE) {
       if (method !== 'GET') return error(405, '此接口只支持读取。', { allow: 'GET' });
       if (!authorized(headers['x-study-access'], config.studyAccessVerifiers)) return error(403, '请先用题库密钥解锁，再查看题目目录。');
       if (Object.keys(query).length) return error(400, '题目目录不接受查询参数。');
-      const items = await store.questionCatalog([...config.questionIds]);
+      const items = await store.questionCatalog([...probabilityIds]);
       return result(200, { errno: 0, data: { items, total: items.length } });
     }
     if (route === RANK_ROUTE) {
@@ -47,7 +62,7 @@ function createVoteGateway({ config, store, readBody }) {
           (query.limit !== undefined && (typeof query.limit !== 'string' || !/^[1-9]\d?$|^100$/.test(query.limit)))) return error(400, '榜单参数无效。');
       const sort = query.sort || 'likes';
       const limit = Number(query.limit || 20);
-      const items = await store.questionRanking(sort, limit, [...config.questionIds]);
+      const items = await store.questionRanking(sort, limit, [...probabilityIds]);
       return result(200, { errno: 0, data: { sort, limit, items } });
     }
     if (!['GET', 'PUT'].includes(method)) return error(405, '此接口只支持读取或更新投票。', { allow: 'GET, PUT' });
@@ -78,4 +93,4 @@ function createVoteGateway({ config, store, readBody }) {
   };
 }
 
-module.exports = { createVoteGateway, validateVerifiers, authorized, VOTE_ROUTE, RANK_ROUTE, CATALOG_ROUTE };
+module.exports = { createVoteGateway, validateVerifiers, authorized, questionSets, VOTE_ROUTE, RANK_ROUTE, CATALOG_ROUTE };

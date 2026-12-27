@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { createGateway, makeConfig, FUNCTION_PREFIX } = require('../lib/gateway.cjs');
-const { validateVerifiers, authorized } = require('../lib/question-votes.cjs');
+const { validateVerifiers, authorized, questionSets } = require('../lib/question-votes.cjs');
 const proof = 'a1'.repeat(32); // Synthetic fixture, never a deployment credential.
 const voter = 'b2'.repeat(32);
 const otherVoter = 'c3'.repeat(32);
@@ -15,7 +15,7 @@ function event(route, method = 'GET', body, query = {}, extraHeaders = {}) {
     headers: { origin: config.siteOrigin, 'content-type': 'application/json', 'x-study-voter': voter, 'x-nf-client-connection-ip': '192.0.2.7', ...extraHeaders },
     body: body === undefined ? '' : JSON.stringify(body) };
 }
-function fixture(overrides = {}) {
+function fixture(overrides = {}, gatewayConfig = config) {
   const votes = new Map();
   const calls = [];
   const read = async (questionId, voterId) => {
@@ -31,10 +31,41 @@ function fixture(overrides = {}) {
     rateLimit: async (...args) => { calls.push(['limit', ...args]); return true; },
     ...overrides,
   };
-  const gateway = createGateway({ config, store, waline: async () => { calls.push(['waline']); return { statusCode: 200, body: '{}' }; } });
+  const gateway = createGateway({ config: gatewayConfig, store, waline: async () => { calls.push(['waline']); return { statusCode: 200, body: '{}' }; } });
   return { gateway, calls, votes };
 }
 const data = (response) => JSON.parse(response.body).data;
+
+test('legacy IDs remain supported and subject overlap or invalid ranges fail closed', () => {
+  assert.deepEqual(questionSets([1, 10002]), { all: [1, 10002], probability: new Set([1, 10002]) });
+  for (const manifest of [
+    {}, { ids: [1], am: null }, { ids: [1], am: [3000] }, { ids: [1], am: [3400] },
+    { ids: [1], am: ['3001'] }, { ids: [1], am: [3101, 3101] }, { ids: [3101], am: [3101] },
+  ]) assert.throws(() => questionSets(manifest));
+});
+
+test('new subject IDs accept anonymous comments and votes, but never appear in the original rankings', async () => {
+  const { all, probability } = questionSets({ ids: [1, 587], am: [3001, 3201] });
+  const both = makeConfig({ SERVER_URL: config.serverURL }, all, { version: 1, sha256: [verifier] });
+  both.probabilityIds = probability;
+  const { gateway, calls } = fixture({}, both);
+  for (const [id, expected] of [[587, 200], [3001, 200], [3201, 200], [3202, 400]]) {
+    const path = '/actuary-study/questions/' + id + '.html';
+    assert.equal((await gateway(event('/api/comment', 'GET', undefined, { path }))).statusCode, expected);
+    assert.equal((await gateway(event('/api/comment', 'POST', { url: path, comment: '测试' }))).statusCode, expected);
+    assert.equal((await gateway(event('/api/question-vote', 'PUT', { questionId: id, vote: 1 }))).statusCode, expected);
+    const read = await gateway(event('/api/question-vote', 'GET', undefined, { questionId: String(id) }));
+    assert.equal(read.statusCode, expected);
+    if (expected === 200) assert.equal(data(read).likes, 1);
+  }
+  for (const route of ['/api/question-rank', '/api/question-catalog']) {
+    assert.equal((await gateway(event(route))).statusCode, 403);
+    assert.equal((await gateway(event(route, 'GET', undefined, {}, { 'x-study-access': proof }))).statusCode, 200);
+  }
+  assert.deepEqual(calls.filter(([kind]) => ['rank', 'catalog'].includes(kind)), [
+    ['rank', 'likes', 20, [1, 587]], ['catalog', [1, 587]],
+  ]);
+});
 
 test('catalog needs a genuine proof, returns known IDs with totals, and never delegates to Waline', async () => {
   const { gateway, calls } = fixture();

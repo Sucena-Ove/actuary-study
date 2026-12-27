@@ -3,6 +3,7 @@
 const http = require('node:http');
 const { createGateway, makeConfig, contentError, ANONYMOUS } = require('../../lib/gateway.cjs');
 const { createStore } = require('../../lib/store.cjs');
+const { questionSets } = require('../../lib/question-votes.cjs');
 const { diagnostic } = require('../../lib/diagnostics.cjs');
 const manifest = require('../../question-ids.json');
 const studyAccessManifest = require('../../study-access-verifiers.json');
@@ -12,7 +13,9 @@ let initializationStage = 'not-started';
 
 function initialize() {
   initializationStage = 'config';
-  const config = makeConfig(process.env, Array.isArray(manifest) ? manifest : manifest.ids, studyAccessManifest);
+  const { all, probability } = questionSets(manifest);
+  const config = makeConfig(process.env, all, studyAccessManifest);
+  config.probabilityIds = probability;
   initializationStage = 'store';
   const store = createStore(process.env);
   // Explicit values avoid accidental exposure of commenter geography, email

@@ -39,6 +39,19 @@ for path in DIST.rglob('*.html'):
     if re.search(r'[A-Za-z]:[/\\]Users[/\\]',content):errors.append(f'{path}: local user path exposed')
     if 'sync.js' in content:errors.append(f'{path}: sync.js loaded in static site')
 bank=json.loads((DIST/'practice'/'bank.json').read_text(encoding='utf-8'))
+actuarial_src=(DIST/'actuarial'/'bank.js').read_text(encoding='utf-8').strip()
+am=json.loads(actuarial_src.removeprefix('window.AM_QUESTIONS = ').removesuffix(';'))
+ids=json.loads((ROOT/'comment-service'/'question-ids.json').read_text(encoding='utf-8'))
+if ids!={'ids':[q['id'] for q in bank['questions']],'am':[q['id'] for q in am]}:
+    errors.append('Question discussion IDs do not match both practice banks')
+if set(ids['ids']) & set(ids['am']):errors.append('Overlapping question identifiers')
+for q in am:
+    if f'../actuarial/index.html?question={q["id"]}"' not in (DIST/'questions'/f'{q["id"]}.html').read_text(encoding='utf8'):
+        errors.append(f'Incorrect actuarial question link {q["id"]}')
+for path in ['index.html','practice/index.html','actuarial/index.html']:
+    doc=(DIST/path).read_text(encoding='utf8')
+    if 'data-study-account' not in doc or 'assets/account.js?' not in doc:errors.append('Missing shared account on '+path)
+    if path=='actuarial/index.html' and 'vault.js' in doc:errors.append('Unexpected key gate on actuarial course')
 math=json.loads((DIST/'practice'/'math-map.json').read_text(encoding='utf-8'))
 missing_math=[]
 for q in bank['questions']:
@@ -57,7 +70,7 @@ for file in DIST.rglob('*'):
 app=(DIST/'practice'/'app.js').read_text(encoding='utf-8')
 for misleading in ['登录后可同步到其他设备','连接服务器并登录后','旧版备份先导入游客区']:
     if misleading in app:errors.append('Static app misleading claim: '+misleading)
-report={'htmlFiles':files,'questions':len(bank['questions']),'formulaImages':images,'missingFormulaMappings':missing_math,'errors':errors}
+report={'htmlFiles':files,'questions':len(bank['questions']),'actuarial':len(am),'formulaImages':images,'missingFormulaMappings':missing_math,'errors':errors}
 (ROOT/'qa-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps({k:v for k,v in report.items() if k!='missingFormulaMappings'},ensure_ascii=False,indent=2))
 sys.exit(bool(errors))
