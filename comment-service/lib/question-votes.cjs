@@ -12,7 +12,7 @@ function questionSets(manifest) {
   const am = Array.isArray(manifest) || manifest?.am === undefined ? [] : manifest.am;
   if (!Array.isArray(ids) || !ids.length || !Array.isArray(am) ||
       ids.some((id) => !Number.isSafeInteger(id) || id < 1) ||
-      am.some((id) => !Number.isSafeInteger(id) || id < 3001 || id > 3399)) {
+      am.some((id) => !Number.isSafeInteger(id) || id < 3001 || id > 3999)) {
     throw new Error('Invalid question manifest');
   }
   const all = [...ids, ...am];

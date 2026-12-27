@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 227" role="img" aria-label="两幅随年龄变化的曲线示意图">
+<defs><g id="axes" font-family="system-ui,sans-serif" font-size="14" text-anchor="middle" fill="#416377">
+<path d="M0 0H278M0 35H278M0 70H278M0 105H278M50 0V140M100 0V140M150 0V140M200 0V140M250 0V140" stroke="#c9e0ed"/>
+<path d="M0 0V140H278" stroke="#547f95" fill="none"/>
+<text y="159">0</text><text x="50" y="159">20</text><text x="100" y="159">40</text><text x="150" y="159">60</text><text x="200" y="159">80</text><text x="250" y="159">100</text><text x="139" y="181">年龄（岁）</text></g></defs>
+<rect x="1" y="1" width="658" height="225" rx="14" fill="#f6fbfe" stroke="#d7eaf3"/>
+<g transform="translate(27 34)"><use href="#axes"/><path d="M0 138Q15 140 65 139 C120 139 145 139 175 135 S224 117 245 85 S263 50 271 38 L275 1" fill="none" stroke="#097ba4" stroke-width="3"/><text y="-10" font-family="system-ui,sans-serif" fill="#12425d">年度死亡概率 qₓ</text></g>
+<g transform="translate(357 34)"><use href="#axes"/><path d="M0 135 Q8 140 28 139 T50 136 C70 135 91 138 115 135 S169 112 187 69 S209 7 218 10 C242 16 238 124 265 138 L275 139" fill="none" stroke="#0a8888" stroke-width="3"/><text y="-10" font-family="system-ui,sans-serif" fill="#12425d">待识别指标</text></g>
+</svg>

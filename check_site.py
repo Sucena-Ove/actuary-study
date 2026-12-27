@@ -41,6 +41,20 @@ for path in DIST.rglob('*.html'):
 bank=json.loads((DIST/'practice'/'bank.json').read_text(encoding='utf-8'))
 actuarial_src=(DIST/'actuarial'/'bank.js').read_text(encoding='utf-8').strip()
 am=json.loads(actuarial_src.removeprefix('window.AM_QUESTIONS = ').removesuffix(';'))
+paper=[q for q in am if q.get('collection')=='paper']
+# Independent transcription of the supplied key. Keep errata visible to readers.
+paper_key='DECBC EDCDC CDDEA CABBE DAEBD ACDEC DCBCB BDACE'.replace(' ','')
+if len(paper)!=len(paper_key):errors.append('Incomplete practice paper')
+for i,(q,letter) in enumerate(zip(paper,paper_key),1):
+    if q['id']!=3400+i or q.get('originalAnswer')!='ABCDE'.index(letter) or len(q['options'])!=5:
+        errors.append(f'Paper {i}: original answer, order or choice count changed')
+    if q['answer']!=q.get('originalAnswer') and '原答案' not in q['pitfall']:
+        errors.append(f'Paper {i}: missing explanation for adjusted key')
+notes=(DIST/'actuarial/notes.html').read_text(encoding='utf8')
+for index,module in enumerate(dict.fromkeys(q['module'] for q in am),1):
+    if f'id="m{index}"' not in notes or 'index.html?module='+module+'#am-library' not in unquote(notes):
+        errors.append('Missing topic in revision guide: '+module)
+if not (DIST/'assets/am-mortality.svg').is_file():errors.append('Missing paper figure')
 ids=json.loads((ROOT/'comment-service'/'question-ids.json').read_text(encoding='utf-8'))
 if ids!={'ids':[q['id'] for q in bank['questions']],'am':[q['id'] for q in am]}:
     errors.append('Question discussion IDs do not match both practice banks')

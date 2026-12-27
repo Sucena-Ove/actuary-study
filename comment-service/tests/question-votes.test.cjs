@@ -39,17 +39,17 @@ const data = (response) => JSON.parse(response.body).data;
 test('legacy IDs remain supported and subject overlap or invalid ranges fail closed', () => {
   assert.deepEqual(questionSets([1, 10002]), { all: [1, 10002], probability: new Set([1, 10002]) });
   for (const manifest of [
-    {}, { ids: [1], am: null }, { ids: [1], am: [3000] }, { ids: [1], am: [3400] },
+    {}, { ids: [1], am: null }, { ids: [1], am: [3000] }, { ids: [1], am: [4000] },
     { ids: [1], am: ['3001'] }, { ids: [1], am: [3101, 3101] }, { ids: [3101], am: [3101] },
   ]) assert.throws(() => questionSets(manifest));
 });
 
 test('new subject IDs accept anonymous comments and votes, but never appear in the original rankings', async () => {
-  const { all, probability } = questionSets({ ids: [1, 587], am: [3001, 3201] });
+  const { all, probability } = questionSets({ ids: [1, 587], am: [3001, 3201, 3403, 3980] });
   const both = makeConfig({ SERVER_URL: config.serverURL }, all, { version: 1, sha256: [verifier] });
   both.probabilityIds = probability;
   const { gateway, calls } = fixture({}, both);
-  for (const [id, expected] of [[587, 200], [3001, 200], [3201, 200], [3202, 400]]) {
+  for (const [id, expected] of [[587, 200], [3001, 200], [3201, 200], [3202, 400], [3403, 200], [3980, 200], [3981, 400]]) {
     const path = '/actuary-study/questions/' + id + '.html';
     assert.equal((await gateway(event('/api/comment', 'GET', undefined, { path }))).statusCode, expected);
     assert.equal((await gateway(event('/api/comment', 'POST', { url: path, comment: '测试' }))).statusCode, expected);

@@ -3,28 +3,52 @@ from pathlib import Path
 from hashlib import sha256
 from html import escape
 import json
+import re
+from .am_notes import render_notes
 
 
 def load_questions(root: Path, probability):
     items = []
     ids = {q['id'] for q in probability}
     stems = set()
-    for part in ('interest', 'life', 'risk', 'pricing'):
+    for part in ('interest', 'life', 'risk', 'pricing', 'paper', 'life-extra', 'risk-extra', 'interest-extra'):
         for q in json.loads((root / 'content' / f'am-{part}.json').read_text(encoding='utf8')):
-            valid = (type(q['id']) is int and 3001 <= q['id'] <= 3399 and q['id'] not in ids
+            choices = 5 if part == 'paper' else 4
+            valid = (type(q['id']) is int and 3001 <= q['id'] <= 3999 and q['id'] not in ids
                      and q['level'] in ('基础', '进阶', '挑战') and q['stem'] not in stems
-                     and len(q['options']) == len(set(q['options'])) == 4
-                     and type(q['answer']) is int and 0 <= q['answer'] <= 3
+                     and len(q['options']) == len(set(q['options'])) == choices
+                     and type(q['answer']) is int and 0 <= q['answer'] < choices
                      and len(q['steps']) >= 2 and isinstance(q['steps'], list)
                      and all(isinstance(v, str) and v.strip() for v in [
                          q['stem'], q['tag'], q['module'], q['source'], q['pitfall'],
                          *q['steps'], *q['options']]))
             if not valid:
                 raise ValueError(f"Invalid actuarial question #{q['id']}")
+            if 'table' in q:
+                t = q['table']
+                if not t['headers'] or not t['rows'] or any(len(r) != len(t['headers']) for r in t['rows']):
+                    raise ValueError(f"Invalid table #{q['id']}")
+            if part == 'paper':
+                q['collection'] = 'paper'
+            elif '习题集' in q['source']:
+                q['collection'] = 'book'
+                page = re.search(r'p\.(\d+)', q['source'])
+                if not page or not 1 <= int(page[1]) <= 614:
+                    raise ValueError(f"Invalid exercise page #{q['id']}")
+            elif '回忆' in q['source']:
+                q['collection'] = 'recall'
+            elif '公式汇总' in q['source']:
+                q['collection'] = 'formula'
+            else:
+                q['collection'] = 'original'
             ids.add(q['id'])
             stems.add(q['stem'])
             items.append(q)
-    return sorted(items, key=lambda q: q['id'])
+    items.sort(key=lambda q: q['id'])
+    paper = [q for q in items if q['collection']=='paper']
+    if [q['id'] for q in paper] != list(range(3401,3441)):
+        raise ValueError("Expected all 40 questions in paper order")
+    return items
 
 
 def asset(path):
@@ -58,6 +82,7 @@ def build_actuarial(root, out, site_url, questions, write):
             scripts += f'<script src="{source}"></script>\n'
     body = (root/'content/am.html').read_text(encoding='utf8')
     url = escape(site_url+'actuarial/index.html')
+    write('actuarial/notes.html',render_notes(root,questions,site_url,asset))
     write('actuarial/index.html',f'''<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
