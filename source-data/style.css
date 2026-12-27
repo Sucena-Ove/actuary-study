@@ -8,3 +8,13 @@
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .vault-card .row{flex-wrap:wrap}.vault-card .goal-actions button{min-width:150px}.daily-goal .goal-actions .primary{font-weight:700}@media(max-width:480px){.vault-card .goal-actions button{min-width:120px}.daily-goal .goal-actions{align-items:stretch}.daily-goal .goal-actions .primary{flex:2}}
+
+.prob-exam{display:flex;align-items:center;gap:13px;min-height:75px;margin:14px 0;padding:15px 19px;background:#fff;color:#164f40;border:1px solid #c6dbd2;border-radius:17px;text-decoration:none}
+.prob-exam:hover{background:#f8fffb;border-color:#63a995}
+.prob-exam:focus-visible{outline:3px solid #ba8639;outline-offset:3px}
+.prob-exam svg{flex:none;width:39px;height:39px;stroke:#1e7058;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none;padding:7px;border-radius:12px;background:#e4f3ea}
+.prob-exam b,.prob-exam small{display:block}
+.prob-exam b{font-size:17px;line-height:1.45}
+.prob-exam small{font-size:14px;color:#496a5e;line-height:1.5;margin-top:4px}
+.prob-exam:after{content:"";flex:none;margin-left:auto;width:8px;height:8px;border:solid #37765f;border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
+@media(max-width:420px){.prob-exam{padding:13px;gap:10px}.prob-exam small{font-size:13px}.prob-exam svg{width:34px;height:34px;padding:6px}}

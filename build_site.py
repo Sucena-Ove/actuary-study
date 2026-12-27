@@ -77,6 +77,7 @@ pages.insert(0,site_url)
 probability = f'''<div class="page-head">{breadcrumb("科目一")}<h1>概率论与数理统计</h1>
 <p>共 {len(questions)} 道题。每天掷一次骰子，按点数抽题。解锁后可自由选题。</p>
 <div class="actions"><a class="button primary" href="practice/index.html">每日抽题</a>
+<a class="button" href="practice/exam.html">科目一模拟考试</a>
 <a class="button" href="questions.html">题目目录</a>
 <a class="button" href="notes/zero-truncated-poisson.html">零截断泊松与 UMVUE</a></div></div>
 {render_knowledge_map(HERE/"content"/"knowledge-map.json", questions)}'''
@@ -117,7 +118,7 @@ page('notes/zero-truncated-poisson.html','零截断泊松：给定T=N的条件�
 source_rows=''.join('<li><strong>'+esc(s['title'])+'</strong>：'+esc(s.get('description',s.get('kind','')))+(f' <a href="{esc(s["url"])}" rel="noopener noreferrer">参考链接</a>' if s.get('url') and urlparse(s['url']).scheme in ('https','http') else '')+'</li>' for s in bank['sources'])
 about=f'<div class="page-head">{breadcrumb("关于与来源")}<h1>关于这本学习题库</h1><p>把考试复盘、教材知识点和日常练习整理成一处可以查阅的地方。</p></div><article class="article-body"><h2>题库说明</h2><p>科目一收录 {len(questions)} 题，科目三精算数学另有 {len(am)} 题，包含题干、选项、答案、分步解析、易错提醒与知识点标签。考试回忆题的缺失条件与数值由编者补全，不能视为官方原题。原创同型题不代表教材原书或 SOA 原题。</p><p>{esc(bank["conventions"])}</p><h2>公开学习与本机进度</h2><p>题目目录只展示题号和知识点，题干与解析统一在刷题区展示；学习笔记继续公开。网页不需要注册，也不提供账号后台。刷题进度、错题和收藏保存在当前浏览器本机；网站不会自动上传学习记录。浏览器清理数据、更换设备或使用无痕窗口时，记录可能丢失，请在刷题区“我的”中导出备份。</p><p>手机 App 与此网站不会自动互通账号。兼容的本地学习进度可以通过导出、导入手动转移；账号同步需要另行部署服务。</p><h2>资料与出处</h2><ul>{source_rows}</ul><h2>阅读与纠错</h2><p>来源说明用于辨别题目出处和改写范围。请以题干明确写出的条件为准，注意参数化、独立性与支持集。发现疑问时，可记录题号与推导进行复核。</p><p class="note">本网站与中国精算师协会、SOA、相关院校或出版社无隶属关系。主科目与拓展标签用于学习安排，不构成官方考试范围承诺。</p></article>'
 contact='<section id="contact"><h2>联系作者与题目反馈</h2><p>这里收录概率论与数理统计、精算数学两科练习。如果发现题目条件有歧义、答案有疑问，或想交流一种更直观的解法，欢迎带上题号和推导到 B 站主页私信。</p><p><strong>B站 UID：247892366</strong></p><p><a class="button primary" href="https://space.bilibili.com/247892366" rel="noopener noreferrer">前往作者 B 站主页 ↗</a></p></section>'
-about=about.replace('</article>','<h2>科目一 · 每日抽题与自由练习</h2><p>每天按北京时间掷一次 120 面骰子，系统随机抽出对应数量的不同题目。未解锁时当天只能练这一组，刷新不会重新抽取；可以回顾本组，次日重新抽取。题库包含回忆改编题与原创进阶题，所有难度都可能被抽到；具体出处和补全条件见每题说明。</p><p>输入有效密钥后，可解除每日题数和选题限制。密钥会保存在当前浏览器的独立记录中，下次打开时自动验证并恢复自由练习；不会写入网址或学习进度导出文件。共享电脑使用完可点击“清除本机解锁”。清理网站数据、无痕模式或更换浏览器后需要重新输入。</p><p>本网站没有服务器身份验证。每日限制和解锁状态在本机执行，清理或修改本机数据可以绕过；公开题库文件仍可被下载，不能提供严格的反爬或付费访问控制。50 个密钥可重复使用，不绑定账号。</p>'+contact+'</article>')
+about=about.replace('</article>','<h2>科目一 · 每日抽题与自由练习</h2><p><a href="practice/exam.html">科目一模拟考试</a>与日常练习共用今日题组。未解锁时使用前 50 题，不足 50 则全部使用，按每题 3 分 36 秒计时。密钥可开启两套固定卷与九专题随机卷，每卷 50 题、180 分钟。</p><p>每天按北京时间掷一次 120 面骰子，系统随机抽出对应数量的不同题目。未解锁时当天只能练这一组，刷新不会重新抽取；可以回顾本组，次日重新抽取。题库包含回忆改编题与原创进阶题，所有难度都可能被抽到；具体出处和补全条件见每题说明。</p><p>输入有效密钥后，可解除每日题数和选题限制。密钥会保存在当前浏览器的独立记录中，下次打开时自动验证并恢复自由练习；不会写入网址或学习进度导出文件。共享电脑使用完可点击“清除本机解锁”。清理网站数据、无痕模式或更换浏览器后需要重新输入。</p><p>本网站没有服务器身份验证。每日限制和解锁状态在本机执行，清理或修改本机数据可以绕过；公开题库文件仍可被下载，不能提供严格的反爬或付费访问控制。50 个密钥可重复使用，不绑定账号。</p>'+contact+'</article>')
 about = about[:about.index('<h2>公开学习与本机进度')] + f"""
 <h2>科目三 · 精算数学</h2>
 <p><a href="actuarial/index.html">进入精算数学题库</a>。测试期间开放选题，无需密钥。可参加<a href="actuarial/exam.html">科三模拟考试</a>或查看<a href="actuarial/notes.html">精算数学知识点总结</a>。按《精算数学习题集》《寿险精算公式汇总》和 2025 年 10 月考试回忆的考点改编。另收录张云翼《精算师考试考前练手 · 精算数学》的 40 道五选一练习与配套解答，依原次序整理，个别条件与答案附复核说明。均为学习资料，非官方试卷。回忆中不完整的条件已在相应题目中说明。</p>
@@ -158,6 +159,11 @@ hook="render();if(window.initializeCloud)initializeCloud()"
 replacement="render();var qp=new URLSearchParams(location.search),qid=Number(qp.get('question'));if(qp.has('question')&&byId.has(qid)){start([qid],'单题练习','ordered','all')}else if(qp.get('tag')&&hasFullAccess()){if(questionRankProof()){openQuestionCatalog({module:'',tag:qp.get('tag')})}else{progress.preferences=blank().preferences;progress.preferences.tag=qp.get('tag');persist();home();document.getElementById('filter-panel').scrollIntoView()}}"
 if hook not in js:raise RuntimeError('App startup hook changed; review static practice integration')
 js=js.replace(hook,replacement)
+shared_begin,shared_end='// BEGIN PROBABILITY SHARED','// END PROBABILITY SHARED'
+if js.count(shared_begin)!=1 or js.count(shared_end)!=1:
+    raise RuntimeError('Missing probability practice and exam adapter')
+shared=js.split(shared_begin,1)[1].split(shared_end,1)[0].strip()
+write('practice/probability-shared.js',shared+'\n')
 write('practice/app.js',js)
 write('practice/index.html',f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#205d49"><meta name="description" content="精算随身练在线刷题：{len(questions)}道概率统计题，确认答案后显示分步解析，错题和进度保存在本机。"><meta name="robots" content="index,follow"><link rel="canonical" href="{esc(site_url)}practice/index.html"><title>在线刷题 · 精算随身练</title><link rel="icon" href="../assets/favicon.svg"><link rel="stylesheet" href="style.css"></head><body><header><a href="../index.html" class="brand" style="text-decoration:none;color:inherit"><span class="logo">Σ</span><div>精算随身练<small>← 返回学习站</small></div></a><span class="offline">本机保存 · 无需账号</span></header><main id="app"><div class="loading"><span class="logo">Σ</span><h2>准备好，练一题。</h2><p>正在读取题库…</p><noscript>刷题区需要 JavaScript。每日随机抽题与密钥解锁都在当前浏览器中进行。</noscript></div></main><nav id="nav"><button data-action="home">练习</button><button data-action="topics">专题</button><button data-action="wrong">错题</button><button data-action="mine">我的</button></nav><div id="toast" role="status"></div><script src="app.js"></script></body></html>''')
 practice_html=(practice/'index.html').read_text(encoding='utf-8')
@@ -165,6 +171,7 @@ account_css, account_script = account_tags(HERE,'../')
 practice_html=practice_html.replace('<header>', '<header class="study-header">').replace('← 返回学习站','科目一 · 概率统计')
 practice_html=practice_html.replace('<span class="offline">本机保存 · 无需账号</span>', '<div class="study-account-nav"><a href="../actuarial/index.html">精算数学</a><button type="button" data-study-account>登录 / 注册</button></div>')
 practice_html=practice_html.replace('</head>',account_css+'</head>').replace('<script src="app.js">',account_script+'<script src="app.js">')
+practice_html=practice_html.replace('<script src="app.js">',f'<script src="../assets/{asset(out/"assets/am-exam-core.js")}"></script><script src="app.js">')
 practice_html=practice_html.replace('<script src="app.js"></script>','<script src="vault.js"></script><script src="app.js"></script>')
 if all((source_dir/name).is_file() for name in ['comments-config.js','comments.js','comments.css']):
     practice_html=practice_html.replace('<link rel="stylesheet" href="style.css">','<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="vendor/waline/waline.css"><link rel="stylesheet" href="comments.css">')
@@ -186,6 +193,20 @@ for asset_name in ['style.css', 'vault.js', 'comments-config.js', 'comments.js',
 practice_footer='<footer style="max-width:760px;margin:auto;padding:0 20px 100px;font-size:12px;color:#68766c"><a href="../about.html#contact">联系作者 / 题目反馈</a> · <a href="https://space.bilibili.com/247892366" rel="noopener noreferrer">B站 UID 247892366 ↗</a></footer>'
 write('practice/index.html',practice_html.replace('<nav id="nav">',practice_footer+'<nav id="nav">'))
 pages.append(site_url+'practice/index.html')
+exam_scripts=[out/'assets/account.js',out/'assets/am-exam-core.js',practice/'vault.js',
+              practice/'probability-shared.js',out/'assets/prob-exam.js',out/'assets/am-exam.js']
+exam_js='\n'.join(f'<script src="../{p.parent.name}/{asset(p)}"></script>' for p in exam_scripts)
+exam_css='\n'.join(f'<link rel="stylesheet" href="../assets/{asset(out/"assets"/name)}">'
+                   for name in ('account.css','am.css','am-exam.css','prob-exam.css'))
+exam_body=(HERE/'content/am-exam.html').read_text(encoding='utf8').replace('科三题库','科一题库').replace('科目三 · 精算数学','科目一 · 概率论与数理统计')
+write('practice/exam.html',f'''<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>概率论与数理统计模拟考试 · 科目一 · 精算随身练</title>
+<meta name="description" content="使用当日抽题进行限时模拟考试，或解锁两套固定卷与随机模拟卷。完整卷 50 道单选题，180 分钟。交卷后可查成绩与解析。">
+<meta name="theme-color" content="#e5f3eb"><link rel="canonical" href="{esc(site_url)}practice/exam.html">
+<link rel="icon" href="../assets/favicon.svg">{exam_css}</head>
+<body data-exam="probability">{exam_body}{exam_js}</body></html>''')
+pages.append(site_url+'practice/exam.html')
 build_actuarial(HERE,out,site_url,am,write)
 pages.extend(site_url+'actuarial/'+name+'.html' for name in ['index','notes','exam'])
 write('.nojekyll','')

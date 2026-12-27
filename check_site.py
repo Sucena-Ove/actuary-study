@@ -62,16 +62,21 @@ if set(ids['ids']) & set(ids['am']):errors.append('Overlapping question identifi
 for q in am:
     if f'../actuarial/index.html?question={q["id"]}"' not in (DIST/'questions'/f'{q["id"]}.html').read_text(encoding='utf8'):
         errors.append(f'Incorrect actuarial question link {q["id"]}')
-for path in ['index.html','probability.html','practice/index.html','actuarial/index.html','actuarial/exam.html']:
+for path in ['index.html','probability.html','practice/index.html','practice/exam.html','actuarial/index.html','actuarial/exam.html']:
     doc=(DIST/path).read_text(encoding='utf8')
     if 'data-study-account' not in doc or 'assets/account.js?' not in doc:errors.append('Missing shared account on '+path)
+    if path.startswith('practice/'):
+        sequence = ['account.js','am-exam-core.js','vault.js']
+        sequence += ['probability-shared.js','prob-exam.js','am-exam.js'] if path.endswith('/exam.html') else ['app.js']
+        order = [doc.find(name+'?v=') for name in sequence]
+        if min(order)<0 or order!=sorted(order):errors.append('Missing or misordered probability scripts on '+path)
     if path.startswith('actuarial/'):
         if 'vault.js' in doc:errors.append('Unexpected key gate on actuarial course')
         entry = 'am.js' if path.endswith('/index.html') else 'am-exam.js'
         sequence = [doc.find('/'+name+'?v=') for name in ('account.js','bank.js','am-exam-core.js','am-progress.js',entry)]
         if min(sequence)<0 or sequence!=sorted(sequence):errors.append('Missing or misordered study scripts on '+path)
 home=(DIST/'index.html').read_text(encoding='utf8')
-for target in ['practice/index.html','probability.html#knowledge-map','actuarial/index.html','actuarial/notes.html','actuarial/exam.html']:
+for target in ['practice/index.html','practice/exam.html','probability.html#knowledge-map','actuarial/index.html','actuarial/notes.html','actuarial/exam.html']:
     if f'href="{target}"' not in home:errors.append('Missing home navigation to '+target)
 for name in ('am-coast.svg','prob-hills.svg'):
     if not (DIST/'assets'/name).is_file():errors.append('Missing course illustration '+name)

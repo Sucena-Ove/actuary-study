@@ -70,9 +70,9 @@ def home_page(root, site_url, questions, am):
 <section class="hub-course forest" aria-labelledby="prob-name">
 <a class="hub-scene" href="practice/index.html"><div><span>科目一</span><h2 id="prob-name">概率论与数理统计</h2>
 <p>{len(questions)} 道题　·　{len(prob)} 个专题</p></div></a>
-<div class="hub-body"><div class="hub-actions"><a class="hub-primary" href="practice/index.html">{icon('dice')}每日抽题</a><a href="questions.html">{icon('list')}题目目录</a></div>
+<div class="hub-body"><div class="hub-actions"><a class="hub-primary" href="practice/index.html">{icon('dice')}每日抽题</a><a href="practice/exam.html">{icon('clock')}模拟考试</a></div>
 {resource('map','知识导图',f'{n_tags} 个精选考点','probability.html#knowledge-map')}
-{resource('book','知识点目录','按标签找题','topics.html')}
+<div class="hub-resource hub-index">{icon('list')}<a href="questions.html"><b>题目目录</b></a><a href="topics.html"><span>知识点目录</span></a></div>
 {resource('note','学习笔记','零截断泊松与 UMVUE','notes/zero-truncated-poisson.html')}
 </div></section>
 <section class="hub-course ocean" aria-labelledby="am-name">

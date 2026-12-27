@@ -1,14 +1,27 @@
 'use strict';
 var BANK,MATH,byId,sourceMap,progress,screen='home',topicSearch='',toastTimer,catalogFilterToken=0,catalogInitialFilters={};
 var app=document.getElementById('app'),nav=document.getElementById('nav');
-var STORAGE='actuary-mobile-400-v1';
-var DAILY_STORAGE='actuary-study-daily-goal-v1',dailyMemory=null;
-var ACCESS_STORAGE='actuary-study-access-key-v1';
 var accessState={unlocked:false,loading:false,saved:false,error:'',generation:0};
-function progressIdOK(id){return Number.isInteger(id)&&(byId.has(id)||(id>=10001&&id<=9999999))}
+// BEGIN PROBABILITY SHARED
+// Exam page uses this same validator and daily pool but decides access separately.
+window.ProbabilityStudy = (function() {
+'use strict';
+var STORAGE='actuary-mobile-400-v1';
+var DAILY_STORAGE='actuary-study-daily-goal-v1';
+var ACCESS_STORAGE='actuary-study-access-key-v1';
+function dayKey(at){return new Date((at==null?Date.now():at)+8*60*60*1000).toISOString().slice(0,10)}
+function randomBelow(max){var limit=Math.floor(4294967296/max)*max,value=new Uint32Array(1);do{crypto.getRandomValues(value)}while(value[0]>=limit);return value[0]%max}
+function randomIds(ids,count){var copy=ids.slice();for(var i=0;i<count;i++){var j=i+randomBelow(copy.length-i),temp=copy[i];copy[i]=copy[j];copy[j]=temp}return copy.slice(0,count)}
+function rememberedKey(){try{var value=localStorage.getItem(ACCESS_STORAGE);return typeof value==='string'&&value.length<=100?value:''}catch(e){return ''}}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function create(BANK,MATH,notice){
+ var byId=new Map(BANK.questions.map(function(q){return [q.id,q]}));
+ var dailyMemory=null,progress=null,volatileDraw=false;
+ var engine=window.AmExam&&typeof window.AmExam.createProbability==='function'?window.AmExam.createProbability(BANK):null;
+ function toast(msg){if(notice)notice(msg)}
+function progressIdOK(id){return Number.isInteger(id)&&(byId.has(id)||(id>=10001&&id<=9999999))}
 function fmt(v){return String(v).split(/(\$[^$]+\$)/g).map(function(x){if(x.charAt(0)!=='$')return esc(x);var t=x.slice(1,-1),m=MATH[t];return m?'<img class="math" alt="'+esc(t)+'" src="'+esc(m.src)+'" style="width:'+m.width/12+'em">':esc(t)}).join('')}
-function blank(){return {bankId:BANK.id,app:'actuary-mobile',version:1,session:null,stats:{},stars:[],wrong:[],records:[],preferences:{source:'',module:'',tag:'',difficulty:'',scope:'',amount:'20',order:'random'}}}
+function blank(){return {bankId:BANK.id,app:'actuary-mobile',version:1,session:null,exam:null,stats:{},stars:[],wrong:[],records:[],preferences:{source:'',module:'',tag:'',difficulty:'',scope:'',amount:'20',order:'random'}}}
 function idsOK(a){return Array.isArray(a)&&a.length<=100000&&new Set(a).size===a.length&&a.every(progressIdOK)}
 function validate(input){
  var d=JSON.parse(JSON.stringify(input));
@@ -32,14 +45,8 @@ function validate(input){
  d.preferences=Object.assign(blank().preferences,d.preferences||{});
  var preferences={};['source','module','tag','difficulty','scope','amount','order'].forEach(function(k){preferences[k]=typeof d.preferences[k]==='string'?d.preferences[k]:''});d.preferences=preferences;
  d.records=Array.isArray(d.records)?d.records.filter(function(r){return r&&Number.isInteger(r.total)&&r.total>0&&r.total<=100000&&Number.isInteger(r.correct)&&r.correct>=0&&r.correct<=r.total&&Number.isFinite(r.at)}).slice(-20).map(function(r){return {total:r.total,correct:r.correct,at:r.at}}):[];
- return {bankId:d.bankId,app:d.app,version:d.version,session:d.session||null,stats:d.stats,stars:d.stars,wrong:d.wrong,records:d.records,preferences:d.preferences};
+ return {bankId:d.bankId,app:d.app,version:d.version,session:d.session||null,exam:engine?engine.validate(d.exam):null,stats:d.stats,stars:d.stars,wrong:d.wrong,records:d.records,preferences:d.preferences};
 }
-function toast(msg){document.getElementById('toast').textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(function(){document.getElementById('toast').textContent=''},2600)}
-function persist(){try{if(window.StudyAccount){StudyAccount.save(progress);return}var json=JSON.stringify(progress);if(window.LocalApp){if(!LocalApp.saveProgress(json))throw Error('save')}else localStorage.setItem(STORAGE,json)}catch(e){toast('记录暂未保存，请到“我的”导出备份。')}}
-function readProgress(){var raw=window.LocalApp?LocalApp.loadProgress():localStorage.getItem(STORAGE);return raw?validate(JSON.parse(raw)):blank()}
-function dayKey(at){return new Date((at==null?Date.now():at)+8*60*60*1000).toISOString().slice(0,10)}
-function randomBelow(max){var limit=Math.floor(4294967296/max)*max,value=new Uint32Array(1);do{crypto.getRandomValues(value)}while(value[0]>=limit);return value[0]%max}
-function randomIds(ids,count){var copy=ids.slice();for(var i=0;i<count;i++){var j=i+randomBelow(copy.length-i),temp=copy[i];copy[i]=copy[j];copy[j]=temp}return copy.slice(0,count)}
 function dailyOwner(){
  return window.StudyAccount && StudyAccount.ownerId;
 }
@@ -50,10 +57,11 @@ function saveGoal(data){dailyMemory=data;try{
   if(!original||original.date!==data.date||original.version!==2)localStorage.setItem(DAILY_STORAGE,JSON.stringify(Object.assign({},data,{submitted:[],answers:{}})));
   sessionStorage.setItem(DAILY_STORAGE+':'+owner,JSON.stringify({date:data.date,submitted:data.submitted,answers:data.answers}));
  }else localStorage.setItem(DAILY_STORAGE,JSON.stringify(data))
-}catch(e){toast('当前浏览器不能保存今日抽题，关闭页面后记录可能丢失。')}}
+ volatileDraw=false;
+}catch(e){volatileDraw=true;toast('当前浏览器不能保存今日抽题，关闭页面后记录可能丢失。')}}
 function todayGoal(){
  var date=dayKey(),data=dailyMemory;
- try{var raw=localStorage.getItem(DAILY_STORAGE);if(raw)data=JSON.parse(raw)}catch(e){}
+ try{var raw=localStorage.getItem(DAILY_STORAGE);data=raw?JSON.parse(raw):(volatileDraw?dailyMemory:null)}catch(e){}
  if(!data||data.date!==date)data={version:2,date:date,target:null,ids:[],submitted:[],answers:{}};
  var target=Number.isInteger(data.target)&&data.target>=1&&data.target<=120?Math.min(data.target,BANK.questions.length):null;
  if(target!==null&&data.version!==2){
@@ -82,6 +90,78 @@ function todayGoal(){
  }
  dailyMemory=data;return data;
 }
+function rollDailyGoal(){
+ if(window.navigator&&navigator.locks&&typeof navigator.locks.request==='function')return navigator.locks.request('actuary-study-daily-draw',commitDailyRoll);
+ return commitDailyRoll();
+}
+function commitDailyRoll(){
+ var data=todayGoal();if(data.target!==null)return data;
+ data.target=Math.min(randomBelow(120)+1,BANK.questions.length);data.ids=randomIds(BANK.questions.map(function(q){return q.id}),data.target);data.version=2;saveGoal(data);return data;
+}
+function markDailyAttempt(id,answer){var data=todayGoal();if(!data.ids.includes(id))return;if(!data.submitted.includes(id))data.submitted.push(id);data.answers[id]=answer;saveGoal(data)}
+ return Object.freeze({engine:engine,blank:blank,validate:validate,fmt:fmt,todayGoal:todayGoal,dayKey:dayKey,
+  guestKey:STORAGE,dailyKeyName:DAILY_STORAGE,accessKeyName:ACCESS_STORAGE,
+  rememberedKey:rememberedKey,rollDailyGoal:rollDailyGoal,markDailyAttempt:markDailyAttempt,
+  setProgress:function(value){progress=value},clearDrawCache:function(){dailyMemory=null}});
+}
+return Object.freeze({create:create,escape:esc,guestKey:STORAGE,dailyKeyName:DAILY_STORAGE,accessKeyName:ACCESS_STORAGE,
+ dayKey:dayKey,rememberedKey:rememberedKey});
+})();
+// END PROBABILITY SHARED
+var STORAGE=ProbabilityStudy.guestKey,DAILY_STORAGE=ProbabilityStudy.dailyKeyName,ACCESS_STORAGE=ProbabilityStudy.accessKeyName;
+var rememberedKey=ProbabilityStudy.rememberedKey,dayKey=ProbabilityStudy.dayKey;
+var probabilityStudy,examTimer;
+function study(){
+ if(!probabilityStudy)probabilityStudy=ProbabilityStudy.create(BANK,MATH,toast);
+ probabilityStudy.setProgress(progress);
+ return probabilityStudy;
+}
+function blank(){return study().blank()}
+function validate(input){return study().validate(input)}
+function fmt(value){return study().fmt(value)}
+function todayGoal(){return study().todayGoal()}
+function markDailyAttempt(id,answer){study().markDailyAttempt(id,answer)}
+function rollDailyGoal(){
+ var already=todayGoal().target!==null;
+ var result=study().rollDailyGoal();
+ function show(data){render();toast(already?'今天已经掷过骰子，抽到的题目不会改变。':'今日抽到 '+data.target+' 道题，可以开始了。');return data}
+ return result&&typeof result.then==='function'?result.then(show):show(result);
+}
+function freshExamState(){
+ clearTimeout(examTimer);
+ var exam=progress&&progress.exam;
+ if(!exam||exam.submittedAt!==null||!study().engine)return;
+ var left=study().engine.remaining(exam);
+ if(left>0){examTimer=setTimeout(freshExamState,left);return}
+ if(document.hidden)return;
+ study().engine.submit(progress);
+ persist();
+ if(screen==='home')home();
+ toast('模拟考试已到时并自动交卷，请在模拟考试中查看成绩。');
+}
+function examEntry(){
+ if(window.LocalApp||!study().engine)return '';
+ var exam=progress.exam,label='模拟考试';
+ var pool=exam&&exam.mode==='daily'&&exam.dailyDate===dayKey()?todayGoal().ids:[];
+ if(exam&&(hasFullAccess()||exam.ids.every(function(id){return pool.includes(id)}))){
+  label=exam.submittedAt===null?'继续考试':'查看考试结果';
+ }
+ return '<a class="prob-exam" href="exam.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><span><b>'+label+'</b><small>当日抽题可模考，密钥解锁 50 题完整卷</small></span></a>';
+}
+function applyStudyProgress(data,source){
+ var incoming=validate(data);
+ var sameDraft=source==='storage'&&progress&&JSON.stringify(incoming.session)===JSON.stringify(validate(progress).session);
+ progress=incoming;
+ normalizeVaultFilters();
+ freshExamState();
+ if(sameDraft){
+  if(screen==='home'||screen==='wrong'||screen==='stars'||screen==='mine')render();
+ }else setScreen('home');
+}
+var esc=ProbabilityStudy.escape;
+function toast(msg){document.getElementById('toast').textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(function(){document.getElementById('toast').textContent=''},2600)}
+function persist(){try{if(window.StudyAccount){StudyAccount.save(progress);return}var json=JSON.stringify(progress);if(window.LocalApp){if(!LocalApp.saveProgress(json))throw Error('save')}else localStorage.setItem(STORAGE,json)}catch(e){toast('记录暂未保存，请到“我的”导出备份。')}}
+function readProgress(){var raw=window.LocalApp?LocalApp.loadProgress():localStorage.getItem(STORAGE);return raw?validate(JSON.parse(raw)):blank()}
 function hasFullAccess(){return !!window.LocalApp||accessState.unlocked}
 function canPracticeId(id){return byId.has(id)&&(hasFullAccess()||todayGoal().ids.includes(id))}
 function allowedQuestions(){return hasFullAccess()?BANK.questions:todayGoal().ids.map(function(id){return byId.get(id)}).filter(Boolean)}
@@ -91,15 +171,6 @@ function accessNotice(){
  var data=todayGoal();app.innerHTML='<section class="panel empty"><h2>'+(data.target===null?'先掷出今天的题数':'今天只练随机抽到的题')+'</h2><p>'+(data.target===null?'每天掷一次 1–120 面骰子，系统按点数随机抽题。':'当前题目不在今天的抽题范围内。历史错题、收藏和草稿仍然保留。')+'</p><button class="primary" data-action="home">返回今日练习</button><button data-action="show-vault">解锁自由练习</button></section>';
 }
 function guardSession(){if(sessionAllowed(progress.session))return true;accessNotice();return false}
-function rollDailyGoal(){
- if(window.navigator&&navigator.locks&&typeof navigator.locks.request==='function')return navigator.locks.request('actuary-study-daily-draw',commitDailyRoll);
- return commitDailyRoll();
-}
-function commitDailyRoll(){
- var data=todayGoal();if(data.target!==null){toast('今天已经掷过骰子，抽到的题目不会改变。');return}
- data.target=Math.min(randomBelow(120)+1,BANK.questions.length);data.ids=randomIds(BANK.questions.map(function(q){return q.id}),data.target);data.version=2;saveGoal(data);render();toast('今日抽到 '+data.target+' 道题，可以开始了。');
-}
-function markDailyAttempt(id,answer){var data=todayGoal();if(!data.ids.includes(id))return;if(!data.submitted.includes(id))data.submitted.push(id);data.answers[id]=answer;saveGoal(data)}
 function startDaily(){
  var data=todayGoal();if(data.target===null){toast('请先掷出今天的题数。');return}if(data.damaged||!data.ids.length){toast('今日抽题记录异常，请明天重新抽题，或输入密钥自由练习。');return}
  var old=progress.session,notes={},answers=Object.assign({},data.answers),checked=data.submitted.slice();
@@ -118,7 +189,6 @@ function vaultCard(){
  if(window.LocalApp)return '';
  return '<section class="panel vault-card" id="vault-panel"><div class="row"><h2>解锁自由练习</h2><span class="offline">'+(hasFullAccess()?'本机已解锁':'密钥开启')+'</span></div>'+(hasFullAccess()?'<p class="description">全部 '+BANK.questions.length+' 道题可自由选择，按知识点、错题或收藏练习，不受每日抽题限制。</p><div class="goal-actions"><button class="primary" data-action="vault-practice">自由选题</button><button data-action="vault-lock">清除本机解锁</button></div>':'<p class="description">每天可以免费抽题练习。已有作者提供的密钥，可解锁全部题目的自由练习。</p><form id="vault-form" autocomplete="off"><label class="label" for="vault-code">解锁密钥</label><div class="vault-input-row"><input id="vault-code" name="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="100" placeholder="粘贴作者提供的密钥"><button class="primary" type="submit" '+(accessState.loading?'disabled':'')+'>'+(accessState.loading?'正在验证…':'解锁并记住')+'</button></div><p id="vault-error" class="vault-error" role="alert">'+esc(accessState.error)+'</p></form>'+(accessState.saved?'<div class="goal-actions"><button data-action="vault-retry" '+(accessState.loading?'disabled':'')+'>重试已保存的密钥</button><button data-action="vault-lock">清除本机密钥</button></div>':''))+'<p class="tip">'+(hasFullAccess()?(accessState.saved?'密钥已保存在这个浏览器，下次打开会自动验证，无需重新输入。':'本次已解锁，但浏览器未能保存密钥；下次需重新输入。'):'成功验证后，密钥会单独保存在这个浏览器，学习进度备份不包含密钥。')+' 共用电脑请在离开前清除本机解锁。</p><a class="vault-contact" href="https://space.bilibili.com/247892366" target="_blank" rel="noopener noreferrer">联系作者，获取解锁密钥 ↗</a></section>';
 }
-function rememberedKey(){try{var value=localStorage.getItem(ACCESS_STORAGE);return typeof value==='string'&&value.length<=100?value:''}catch(e){return ''}}
 async function unlockAccess(code,remember){
  var generation=++accessState.generation;accessState.loading=true;accessState.error='';
  try{
@@ -153,7 +223,7 @@ function filtered(){if(!hasFullAccess())return [];var f=progress.preferences;ret
 function filterFields(){if(!hasFullAccess())return '';var f=progress.preferences,tags=Array.from(new Set(BANK.questions.reduce(function(a,q){return a.concat(q.tags)},[]))).sort(function(a,b){return a.localeCompare(b,'zh-CN')});return '<div class="fields"><div class="wide"><label class="label" for="source">资料来源</label><select id="source" data-filter="source">'+options([['','全部来源'],['nau','南审813 · 全部年份']].concat(BANK.sources.map(function(s){return [s.id,s.title]})),f.source)+'</select></div><div><label class="label" for="module">模块</label><select id="module" data-filter="module">'+options([['','全部模块']].concat(BANK.modules.map(function(m){return [m,m]})),f.module)+'</select></div><div><label class="label" for="difficulty">难度</label><select id="difficulty" data-filter="difficulty">'+options([['','全部难度'],['基础','基础'],['中等','中等'],['提高','提高']],f.difficulty)+'</select></div><div class="wide"><label class="label" for="tag">细分知识点</label><select id="tag" data-filter="tag">'+options([['','全部知识点']].concat(tags.map(function(t){return [t,t]})),f.tag)+'</select></div><div class="wide"><label class="label" for="scope">练习范围</label><select id="scope" data-filter="scope">'+options([['','全部内容'],['core','主科目练习'],['extension','拓展提高']],f.scope)+'</select></div><div><label class="label" for="amount">题数</label><select id="amount" data-filter="amount">'+options([['10','10题'],['20','20题'],['50','50题'],['all','全部']],f.amount)+'</select></div><div><label class="label" for="order">选题方式</label><select id="order" data-filter="order">'+options([['random','随机选题'],['weak','错题 / 新题优先'],['ordered','按题号顺序']],f.order)+'</select></div></div>'}
 function home(){
  var st=summary(BANK.questions),s=progress.session,full=hasFullAccess();
- app.innerHTML='<section class="hero"><div class="eyebrow">ONE QUESTION AT A TIME</div><h1>先想清楚，<br>再看答案。</h1><p>'+BANK.questions.length+' 道题，包含进阶挑战。<br>'+(full?'自由选题，逐个突破薄弱点。':'每天掷一次骰子，专心完成今天抽到的题。')+'</p>'+(full?'<button class="white" data-action="quick">随机练 20 题 →</button>':'')+'</section>'+(full?'':dailyGoalCard())+'<div class="stats"><div class="stat"><b>'+st.done+'</b><span>累计已练</span></div><div class="stat"><b>'+(st.rate===null?'—':st.rate+'%')+'</b><span>最近答对率</span></div><div class="stat"><b>'+progress.wrong.length+'</b><span>历史错题</span></div></div>'+vaultCard()+rankingEntryCard()+(s&&sessionAllowed(s)?'<div class="resume row"><div><b>'+(s.done?'最近一组已完成':'继续上一次思考')+'</b><div class="tiny muted">已核对 '+s.checked.length+' / '+s.ids.length+' 题</div></div><button data-action="resume">'+(s.done?'查看小结':'继续练习')+'</button></div>':'')+(full?'<div class="section-title"><h2>题库修订版 · 专题练习</h2><button class="linklike" data-action="topics">查看全部 →</button></div><div class="pills">'+['进阶挑战','新增100题','考后回忆重建','卷积','零截断泊松','Ross拓展','Fisher信息'].map(function(t){return '<button class="pill" data-action="tag" data-tag="'+t+'">'+t+'</button>'}).join('')+'</div><section class="panel" id="filter-panel"><div class="row"><h3>选一组适合你的题</h3><button class="linklike" data-action="reset-filter">重置</button></div>'+filterFields()+'<p class="tip" id="match-count">当前可选 '+filtered().length+' 题</p><button class="primary widebtn" data-action="start-filter">开始逐题练习</button><p class="tip" style="margin:12px 0 0">先选择 A / B / C / D，再确认。确认前不显示答案；确认后立即展开题解。</p></section>':'<p class="tip">普通练习每天只开放随机抽到的题目。错题和收藏可以在当天抽题范围内回顾；历史记录一直保留。</p>');
+ app.innerHTML='<section class="hero"><div class="eyebrow">ONE QUESTION AT A TIME</div><h1>先想清楚，<br>再看答案。</h1><p>'+BANK.questions.length+' 道题，包含进阶挑战。<br>'+(full?'自由选题，逐个突破薄弱点。':'每天掷一次骰子，专心完成今天抽到的题。')+'</p>'+(full?'<button class="white" data-action="quick">随机练 20 题 →</button>':'')+'</section>'+examEntry()+(full?'':dailyGoalCard())+'<div class="stats"><div class="stat"><b>'+st.done+'</b><span>累计已练</span></div><div class="stat"><b>'+(st.rate===null?'—':st.rate+'%')+'</b><span>最近答对率</span></div><div class="stat"><b>'+progress.wrong.length+'</b><span>历史错题</span></div></div>'+vaultCard()+rankingEntryCard()+(s&&sessionAllowed(s)?'<div class="resume row"><div><b>'+(s.done?'最近一组已完成':'继续上一次思考')+'</b><div class="tiny muted">已核对 '+s.checked.length+' / '+s.ids.length+' 题</div></div><button data-action="resume">'+(s.done?'查看小结':'继续练习')+'</button></div>':'')+(full?'<div class="section-title"><h2>题库修订版 · 专题练习</h2><button class="linklike" data-action="topics">查看全部 →</button></div><div class="pills">'+['进阶挑战','新增100题','考后回忆重建','卷积','零截断泊松','Ross拓展','Fisher信息'].map(function(t){return '<button class="pill" data-action="tag" data-tag="'+t+'">'+t+'</button>'}).join('')+'</div><section class="panel" id="filter-panel"><div class="row"><h3>选一组适合你的题</h3><button class="linklike" data-action="reset-filter">重置</button></div>'+filterFields()+'<p class="tip" id="match-count">当前可选 '+filtered().length+' 题</p><button class="primary widebtn" data-action="start-filter">开始逐题练习</button><p class="tip" style="margin:12px 0 0">先选择 A / B / C / D，再确认。确认前不显示答案；确认后立即展开题解。</p></section>':'<p class="tip">普通练习每天只开放随机抽到的题目。错题和收藏可以在当天抽题范围内回顾；历史记录一直保留。</p>');
 }
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function start(ids,title,order,amount,returnTo){
@@ -185,7 +255,7 @@ function library(which){
  var stored=which==='wrong'?progress.wrong:progress.stars,ids=stored.filter(canPracticeId),outside=stored.length-ids.length,qs=ids.map(function(id){return byId.get(id)});
  app.innerHTML='<div class="section-title"><h1>'+(which==='wrong'?'把错题，变成会的题。':'我的收藏')+'</h1></div><p class="muted tiny">当前可复习 '+ids.length+' 题'+(outside?' · 另有 '+outside+' 道历史记录保留':'')+(which==='wrong'?' · 最近一次答对后自动移出':'')+'</p>'+(!hasFullAccess()?'<p class="tip">这里只显示今天随机抽到的题目。输入密钥后，可复习全部历史错题和收藏。</p>':'')+(qs.length?'<button class="primary widebtn" data-action="practice-library" data-kind="'+which+'">开始复练这 '+ids.length+' 题</button><section class="panel">'+qs.map(function(q){return '<article class="listitem"><div class="meta"><strong>#'+q.id+'</strong><span>'+esc(q.topic)+'</span></div><div class="stem">'+fmt(q.stem)+'</div><button data-action="single" data-id="'+q.id+'">练这一题</button></article>'}).join('')+'</section>':'<div class="panel empty">'+(outside?'历史记录仍在，当前抽题范围内暂无可复习题目。':which==='wrong'?'目前没有待复习的错题。':'练习时点击“☆ 收藏”，就能把重要的题留在这里。')+'</div><button class="primary widebtn" data-action="home">返回今日练习</button>')+(outside&&!hasFullAccess()?'<section class="panel"><button class="primary" data-action="show-vault">解锁自由练习</button></section>':'');
 }
-function mine(){var st=summary(BANK.questions),signed=window.StudyAccount&&StudyAccount.signedIn;app.innerHTML='<div class="section-title"><h1>记录你的每一步。</h1></div><section class="panel"><div class="row"><h2>学习记录</h2><span class="offline">'+(signed?'登录后同步':'游客 · 本机保存')+'</span></div><p class="description">已练 '+st.done+' 题，最近答对 '+st.correct+' 题。'+(signed?'两科进度分别同步，可在账户窗口查看同步状态。':'游客记录保存在本机，登录后可选择导入。')+'</p><div class="stack"><button data-action="stars">我的收藏 · '+progress.stars.length+' 题</button><button data-action="export">导出学习进度</button><button data-action="import">导入学习进度</button></div><p class="tip">备份包含作答、错题、收藏和草稿，不包含密钥，也不会改变今天的抽题范围。清除浏览器数据前，请先导出备份。</p></section><section class="panel"><h3>最近完成</h3>'+(progress.records.length?progress.records.slice().reverse().map(function(r){return '<p class="tiny">'+new Date(r.at).toLocaleDateString()+'　'+r.total+'题 · 答对 '+r.correct+'题</p>'}).join(''):'<p class="tip">完成一组练习后，会在这里留下记录。</p>')+'</section><details class="panel"><summary>关于题库与资料来源</summary><p class="description">题库修订版 · '+BANK.questions.length+' 题<br>先思考，确认答案后再显示对错与解析。</p><p class="tip">原有题目完整保留，持续补充考后回忆与专题进阶题。可按资料来源或回忆日期标签筛选；本次补充照片回忆与两人赌博的马尔可夫链计算。所有题目都可能被每日随机抽到。401–500 题覆盖 19 类考后回忆，并结合 Ross《Introduction to Probability Models》和 SOA 公开概率资料原创编写。Ross 章节按出版社第10版公开目录定位；随机过程题单独标注为拓展。每题附解析、考点与出处，不标作官方原题。</p><p class="tip">分类对应中国精算师协会2023年公开考纲；Fisher信息、C-R下界等列为深化学习内容。数学三与茆诗松教材体系部分为原创专题，不标作教材原题。题目不是官方模拟卷。</p><p class="tip">每日抽题与解锁密钥只保存在本机，下次打开会自动验证。</p></details>';app.insertAdjacentHTML('beforeend',vaultCard()+(!window.LocalApp?'<section class="panel"><h3>学习间隙，休息一局</h3><a class="button-link" href="../games/index.html">进入小游戏 ↗</a></section>':''))}
+function mine(){var st=summary(BANK.questions),signed=window.StudyAccount&&StudyAccount.signedIn;app.innerHTML='<div class="section-title"><h1>记录你的每一步。</h1></div><section class="panel"><div class="row"><h2>学习记录</h2><span class="offline">'+(signed?'登录后同步':'游客 · 本机保存')+'</span></div><p class="description">已练 '+st.done+' 题，最近答对 '+st.correct+' 题。'+(signed?'两科进度分别同步，可在账户窗口查看同步状态。':'游客记录保存在本机，登录后可选择导入。')+'</p><div class="stack"><button data-action="stars">我的收藏 · '+progress.stars.length+' 题</button><button data-action="export">导出学习进度</button><button data-action="import">导入学习进度</button></div><p class="tip">备份包含作答、错题、收藏、草稿和模考记录，不包含密钥，也不会改变今天的抽题范围。清除浏览器数据前，请先导出备份。</p></section><section class="panel"><h3>最近完成</h3>'+(progress.records.length?progress.records.slice().reverse().map(function(r){return '<p class="tiny">'+new Date(r.at).toLocaleDateString()+'　'+r.total+'题 · 答对 '+r.correct+'题</p>'}).join(''):'<p class="tip">完成一组练习后，会在这里留下记录。</p>')+'</section><details class="panel"><summary>关于题库与资料来源</summary><p class="description">题库修订版 · '+BANK.questions.length+' 题<br>先思考，确认答案后再显示对错与解析。</p><p class="tip">原有题目完整保留，持续补充考后回忆与专题进阶题。可按资料来源或回忆日期标签筛选；本次补充照片回忆与两人赌博的马尔可夫链计算。所有题目都可能被每日随机抽到。401–500 题覆盖 19 类考后回忆，并结合 Ross《Introduction to Probability Models》和 SOA 公开概率资料原创编写。Ross 章节按出版社第10版公开目录定位；随机过程题单独标注为拓展。每题附解析、考点与出处，不标作官方原题。</p><p class="tip">分类对应中国精算师协会2023年公开考纲；Fisher信息、C-R下界等列为深化学习内容。数学三与茆诗松教材体系部分为原创专题，不标作教材原题。题目不是官方模拟卷。</p><p class="tip">每日抽题与解锁密钥只保存在本机，下次打开会自动验证。</p></details>';app.insertAdjacentHTML('beforeend',vaultCard()+(!window.LocalApp?'<section class="panel"><h3>学习间隙，休息一局</h3><a class="button-link" href="../games/index.html">进入小游戏 ↗</a></section>':''))}
 function questionRankProof(){
  if(!accessState.unlocked||!window.StudyVault||typeof StudyVault.getRankProof!=='function')return '';
  try{var proof=StudyVault.getRankProof();return /^[a-f0-9]{64}$/.test(proof||'')?proof:''}catch(e){return ''}
@@ -216,7 +286,16 @@ function syncQuestionComments(){
 function render(){var sessionView=screen==='session';nav.classList.toggle('hidden',sessionView);Array.from(nav.children).forEach(function(b){b.hidden=!hasFullAccess()&&b.dataset.action==='topics';b.classList.toggle('active',b.dataset.action===screen||(screen==='stars'&&b.dataset.action==='mine')||(['report','rankings'].includes(screen)&&b.dataset.action==='home'))});if(screen==='home')home();else if(screen==='topics')topics();else if(screen==='session')session();else if(screen==='report')report();else if(screen==='rankings')questionRankings();else if(screen==='wrong'||screen==='stars')library(screen);else mine();syncQuestionVotes();syncQuestionComments();syncQuestionRankings()}
 function choose(id){if(!guardSession())return;var s=progress.session,qid=s.ids[s.index];if(isChecked(qid))return;s.answers[qid]=id;persist();render()}
 function exportProgress(){var text=JSON.stringify(progress,null,2);if(window.LocalApp)LocalApp.exportProgress(text);else{var a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.href=url;a.download='精算随身练_学习进度.json';a.click();setTimeout(function(){URL.revokeObjectURL(url)},1000)}}
-function receiveImport(text){try{var d=validate(JSON.parse(text));if(!confirm('导入将替换当前作答、错题、收藏和草稿。确认导入这份进度？'))return;progress=d;normalizeVaultFilters();persist();setScreen('home');toast('进度已导入；今日抽题和本机解锁状态不受影响。')}catch(e){toast('无法导入，请选择本题库导出的进度文件。')}}
+function receiveImport(text){
+ try{
+  var d=validate(JSON.parse(text));
+  // Legacy backups contain no exam. Neither these nor a second attempt can erase a running paper.
+  if(progress.exam&&(!d.exam||progress.exam.submittedAt===null))d.exam=progress.exam;
+  if(!confirm('导入将替换当前作答、错题、收藏和草稿。进行中的模考会保留。确认导入这份进度？'))return;
+  progress=d;normalizeVaultFilters();freshExamState();persist();setScreen('home');
+  toast('进度已导入；今日抽题和本机解锁状态不受影响。');
+ }catch(e){toast('无法导入，请选择本题库导出的进度文件。')}
+}
 function importProgress(){if(window.LocalApp){LocalApp.importProgress();return}var el=document.createElement('input');el.type='file';el.accept='.json,application/json';el.onchange=function(){var f=el.files[0];if(!f)return;if(f.size>4000000){toast('文件过大，请选择有效进度文件。');return}var reader=new FileReader();reader.onload=function(){receiveImport(reader.result)};reader.readAsText(f)};el.click()}
 document.addEventListener('click',function(e){var el=e.target.closest('[data-action]');if(!el||el.disabled||!BANK||!progress)return;var a=el.dataset.action,id=+el.dataset.id,s=progress.session;
  if(['home','topics','wrong','mine','stars'].includes(a)){setScreen(a);return}
@@ -256,11 +335,11 @@ document.addEventListener('change',function(e){var k=e.target.dataset.filter;if(
 document.addEventListener('input',function(e){if(e.target.id==='note'&&sessionAllowed(progress.session)){progress.session.notes[progress.session.ids[progress.session.index]]=e.target.value;persist()}});
 document.addEventListener('keydown',function(e){if(hasFullAccess()&&e.target.id==='topic-search'&&e.key==='Enter'){topicSearch=e.target.value;render()}});
 function appBack(){if(screen==='home')return false;setScreen(['session','report'].includes(screen)&&progress.session&&progress.session.returnTo==='rankings'?'rankings':screen==='stars'?'mine':'home');return true}
-window.addEventListener('pagehide',function(){if(progress&&!window.StudyAccount)persist()});window.addEventListener('pageshow',async function(e){if(e.persisted&&BANK&&progress){accessState.generation++;accessState.unlocked=false;render();await initializeAccess();render()}});document.addEventListener('visibilitychange',function(){if(document.hidden){if(progress&&!window.StudyAccount)persist()}else if(BANK&&progress)render()});
-window.addEventListener('storage',function(event){if(!BANK||!progress)return;if(event.key===null||event.key===ACCESS_STORAGE){if(event.key===null)dailyMemory=null;accessState.generation++;accessState.unlocked=false;if(window.StudyVault&&typeof StudyVault.lock==='function')StudyVault.lock();render();initializeAccess().then(function(){render()})}else if(event.key===DAILY_STORAGE){dailyMemory=null;render()}});
+window.addEventListener('pagehide',function(){clearTimeout(examTimer);if(progress&&!window.StudyAccount)persist()});window.addEventListener('pageshow',async function(e){if(e.persisted&&BANK&&progress){freshExamState();accessState.generation++;accessState.unlocked=false;render();await initializeAccess();render()}});document.addEventListener('visibilitychange',function(){if(document.hidden){if(progress&&!window.StudyAccount)persist()}else if(BANK&&progress){freshExamState();render()}});
+window.addEventListener('storage',function(event){if(!BANK||!progress)return;if(event.key===null||event.key===ACCESS_STORAGE){if(event.key===null)study().clearDrawCache();accessState.generation++;accessState.unlocked=false;if(window.StudyVault&&typeof StudyVault.lock==='function')StudyVault.lock();render();initializeAccess().then(function(){render()})}else if(event.key===DAILY_STORAGE){study().clearDrawCache();render()}});
 Promise.all([fetch('bank.json').then(function(r){if(!r.ok)throw Error('bank');return r.json()}),fetch('math-map.json').then(function(r){if(!r.ok)throw Error('math');return r.json()})]).then(async function(data){BANK=data[0];MATH=data[1];byId=new Map(BANK.questions.map(function(q){return [q.id,q]}));sourceMap=new Map(BANK.sources.map(function(s){return [s.id,s]}));try{progress=window.StudyAccount ? await StudyAccount.connect('probability',{
- guestKey:STORAGE,blank:blank,validate:validate,apply:function(data){progress=validate(data);normalizeVaultFilters();setScreen('home')}
-}):readProgress()}catch(e){progress=blank();toast('旧记录未能读取，可到“我的”导入备份。')}normalizeVaultFilters();await initializeAccess();render();if(window.initializeCloud)initializeCloud()}).catch(function(){app.innerHTML='<div class="panel empty"><h2>题库暂时没有打开</h2><p>请检查网络后刷新网页。学习记录仍保存在当前浏览器中。</p></div>'});
+ guestKey:STORAGE,blank:blank,validate:validate,apply:applyStudyProgress
+}):readProgress()}catch(e){progress=blank();toast('旧记录未能读取，可到“我的”导入备份。')}normalizeVaultFilters();freshExamState();await initializeAccess();render();if(window.initializeCloud)initializeCloud()}).catch(function(){app.innerHTML='<div class="panel empty"><h2>题库暂时没有打开</h2><p>请检查网络后刷新网页。学习记录仍保存在当前浏览器中。</p></div>'});
 
 // The reusable key is separate from study progress; backups never include it.
 document.addEventListener('submit',async function(event){

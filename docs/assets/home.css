@@ -45,6 +45,9 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #e898
 .hub-resource svg{color:var(--accent);width:18px}
 .hub-resource span{margin-left:auto;color:var(--sub);font-size:14px;text-align:right}
 .hub-resource:hover b{text-decoration:underline;text-underline-offset:4px}
+.hub-index a:first-of-type{flex:1}
+.hub-index a:hover{text-decoration:underline;text-underline-offset:4px}
+.hub-index a:last-of-type{padding-block:5px}
 .hub-resource:after{content:"";width:6px;height:6px;transform:rotate(45deg);border:solid #758e9b;border-width:1.5px 1.5px 0 0;margin-right:4px}
 #topics{scroll-margin:15px;margin:38px 0 60px}
 .hub-find{margin-bottom:18px}

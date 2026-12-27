@@ -334,7 +334,7 @@
   });
   window.addEventListener('online',()=>flush().catch(()=>{}));
   window.addEventListener('storage', event => {
-    if (member || switching || course!=='am' || event.key!==adapter.guestKey || !event.newValue) return;
+    if (member || switching || !['am','probability'].includes(course) || !adapter || event.key!==adapter.guestKey || !event.newValue) return;
     // Events can be queued while the tab is hidden. Never restore an older answer sheet.
     if (event.newValue===localStorage.getItem(adapter.guestKey)) adapter.apply(guest(),'storage');
   });

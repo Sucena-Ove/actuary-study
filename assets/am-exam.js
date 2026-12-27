@@ -3,13 +3,21 @@
   const main = document.getElementById('main');
   const dialog = document.querySelector('.ex-prompt');
   const account = window.StudyAccount;
-  const questions = window.AM_QUESTIONS || [];
+  const probability = document.body.dataset.exam==='probability';
+  async function boot(prob) {
+  const questions = prob ? prob.questions : window.AM_QUESTIONS || [];
   const all = new Map(questions.map(q => [q.id,q]));
   const modules = [...new Set(questions.map(q => q.module))];
-  const {engine, blank, validate, guestKey} = window.AmProgress;
+  const {engine, blank, validate, guestKey} = prob ? prob.session : window.AmProgress;
+  const allowed = exam => !prob || prob.allowed(exam);
+  const topicLink = name => prob ? prob.topicLink(name) : 'notes.html#m'+(modules.indexOf(name)+1);
+  const course = prob ? '科一' : '科三';
+  const name = prob ? '概率论与数理统计' : '精算数学';
+  let unlock;
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const content = prob ? prob.session.fmt : esc;
   const letter = i => 'ABCDE'[i] || '未答';
-  const title = exam => exam.mode==='paper' ? '考前练手卷' : '随机模拟卷';
+  const title = exam => prob ? prob.title(exam) : exam.mode==='paper' ? '考前练手卷' : '随机模拟卷';
   let progress, paper, screen, interval, filter='all', index=0, mode='paper';
   const groupNames={all:'全部',missed:'错题与未答',flags:'已标记'};
   const view = html => {
@@ -33,30 +41,39 @@
   }
   function intro() {
     screen='intro';
+    const setup=prob?.setup(paper,mode);
+    if (setup) mode=setup.mode;
     view(`<section class="am-hero ex-banner">
-      <div class="am-kicker">科目三 <span>模拟考试</span></div>
-      <h1>精算数学</h1>
-      <p>40 道单选题　·　4 小时　·　满分 100 分</p>
+      <div class="am-kicker">${prob?"科目一":"科目三"} <span>模拟考试</span></div>
+      <h1>${name}</h1>
+      <p>${setup?.banner || '40 道单选题　·　4 小时　·　满分 100 分'}</p>
     </section>
     <section class="am-card ex-setup">
-      <h2>选择试卷</h2>
+      ${setup ? setup.html : `<h2>选择试卷</h2>
       <div class="ex-modes">
        <label><input type="radio" name="mode" value="paper" ${mode==='paper'?'checked':''}><span><b>考前练手卷</b><small>按张云翼练手卷原顺序作答。每题 5 个选项，按本站复核答案计分。</small></span></label>
        <label><input type="radio" name="mode" value="random" ${mode==='random'?'checked':''}><span><b>随机模拟卷</b><small>从 ${questions.length} 道题中抽取，覆盖 ${modules.length} 个专题。每个专题 3 至 4 题，每题 4 或 5 个选项。</small></span></label>
-      </div>
+      </div>`}
       <div class="ex-rules"><h3>考前须知</h3><ul>
-        <li>每题 2.5 分。考中可改选、跳题、标记，交卷后统一查看解析。</li>
+        <li>${setup?.point || "每题 2.5 分。"}考中可改选、跳题、标记，交卷后统一查看解析。</li>
         <li>点击开始后连续计时。刷新或离开不暂停，超时自动交卷。关闭页面后，下次打开时按截止时间结算。</li>
-        <li>错题和未答题会进入科三错题本。新一场考试会替换上次的答题卡，日常练习进度保留。</li>
+        <li>错题和未答题会进入${course}错题本。新一场考试会替换上次的答题卡，日常练习进度保留。</li>
+        ${prob ? '<li>正态分布第二参数为方差，指数分布默认给出速率。样本默认独立同分布，题干另有说明时以题干为准。</li>':''}
       </ul></div>
       <div class="ex-row"><span class="ex-hint">${account.signedIn?'使用同一账号继续作答，请等同步完成再换设备。':'游客成绩保存在此浏览器。需要同步请先登录。'}</span>
-      ${action('start','开始考试','am-solid ex-start')}</div>
-      ${paper?.submittedAt ? action('result','返回上次成绩','am-link'):''}
+      ${!setup||setup.open?action('start','开始考试','am-solid ex-start'):''}</div>
+      ${paper?.submittedAt && allowed(paper) ? action('result','返回上次成绩','am-link'):''}
     </section>`);
   }
   function start() {
-    if (paper && paper.submittedAt===null) return showExam();
-    paper = progress.exam = engine.start(mode);
+    if (paper && paper.submittedAt===null) {
+      if (!engine.remaining(paper)) return grade();
+      if (allowed(paper)) return showExam();
+      if (!confirm('上次考试尚未完成。开始今日卷会替换上次答题卡，确认继续？')) return;
+    }
+    const next=prob ? prob.createExam(mode) : engine.start(mode);
+    if (!next || !allowed(next)) return intro();
+    paper = progress.exam = next;
     save();
     openRecord();
   }
@@ -72,15 +89,15 @@
     const options=q.options.map((text,i)=>{
       const state=review ? (i===q.answer?' am-right':i===pick?' am-missed':'') : '';
       const verdict=review ? (i===q.answer?'正确答案':i===pick?'你的选择':'') : '';
-      return action('pick','<span>'+letter(i)+'</span><span>'+esc(text)+'</span>'+(verdict?'<small>'+verdict+'</small>':''),'am-option'+state,
+      return action('pick','<span>'+letter(i)+'</span><span>'+content(text)+'</span>'+(verdict?'<small>'+verdict+'</small>':''),'am-option'+state,
         'data-value="'+i+'" aria-pressed="'+(i===pick)+'" '+disabled(review));
     }).join('');
     return `<article class="am-card ex-item">
     <div class="ex-row"><b>第 ${n+1} 题 <span class="ex-hint"> / ${paper.ids.length} 题</span></b>
     ${review?'<span class="ex-hint">#'+id+' · '+esc(q.tag)+'</span>':action('flag',flagIcon+(mark?'已标记':'标记本题'),'ex-flag','aria-pressed="'+mark+'"')}</div>
-    <h2 class="am-question">${esc(q.stem)}</h2>${tableFor(q)}
+    <h2 class="am-question">${content(q.stem)}</h2>${tableFor(q)}
     <div class="am-options" role="group" aria-label="选择答案">${options}</div>
-    ${review ? explanation(q,pick) : '<div class="ex-below">'+action('clear','清除选择','am-link',disabled(!answered(id)))+'<span>每题 2.5 分</span></div>'}
+    ${review ? explanation(q,pick) : '<div class="ex-below">'+action('clear','清除选择','am-link',disabled(!answered(id)))+'<span>'+(prob?prob.points(paper):'每题 2.5 分')+'</span></div>'}
     </article>`;
   }
   function explanation(q,pick) {
@@ -88,11 +105,12 @@
     return `<section class="am-explainer">
     <div class="am-verdict ${right?'am-correct':'am-incorrect'}"><b>${right?'回答正确':pick===undefined?'未作答':'回答错误'}</b>
       <span>你的选择　${letter(pick)}　 正确答案　${letter(q.answer)}</span></div>
-    <h3>分步解析</h3><ol>${q.steps.map(s=>'<li>'+esc(s)+'</li>').join('')}</ol>
-    <p class="am-pit"><strong>易错点</strong>${esc(q.pitfall)}</p>
+    <h3>分步解析</h3><ol>${q.steps.map(s=>'<li>'+content(s)+'</li>').join('')}</ol>
+    <p class="am-pit"><strong>易错点</strong>${content(q.pitfall)}</p>
+    ${prob && q.correction ? '<p class="am-rubric">校订说明 · '+content(q.correction)+'</p>':''}
     ${q.collection==='paper'?'<p class="am-rubric">原卷答案 '+letter(q.originalAnswer)+(q.originalAnswer===q.answer?' · 与复核一致':' · 按复核答案 '+letter(q.answer)+' 计分')+'</p>':''}
     <p class="am-source">${esc(q.source)}</p>
-    <a class="am-review-link" href="notes.html#m${modules.indexOf(q.module)+1}">复习 · ${esc(q.module)}</a>
+    <a class="am-review-link" href="${topicLink(q.module)}">复习 · ${esc(q.module)}</a>
     </section>`;
   }
   function sheet(review=false) {
@@ -105,8 +123,8 @@
         'data-value="'+n+'" aria-label="第 '+(n+1)+' 题，'+name+(mark?'，已标记':'')+'"'+(!review && n===paper.index?' aria-current="step"':''));
     }).join('');
     return `<aside id="ex-sheet" class="am-card ex-sheet" tabindex="-1">
-      <div class="ex-row"><h2>答题卡</h2><span>已答 ${total} / 40</span></div>
-      <div class="ex-legend">${review?'<span class="good">答对</span><span class="bad">答错</span>':'<span class="filled">已答</span>'}<span>未答 ${40-total}</span><span class="marked">标记 ${paper.flags.length}</span></div>
+      <div class="ex-row"><h2>答题卡</h2><span>已答 ${total} / ${paper.ids.length}</span></div>
+      <div class="ex-legend">${review?'<span class="good">答对</span><span class="bad">答错</span>':'<span class="filled">已答</span>'}<span>未答 ${paper.ids.length-total}</span><span class="marked">标记 ${paper.flags.length}</span></div>
       <div class="ex-numbers">${nav}</div>
       ${review?'':action('submit','交卷','am-solid ex-submit')+statusLine()}
     </aside>`;
@@ -124,14 +142,15 @@
   function showExam() {
     if (!paper || paper.submittedAt!==null) return openRecord();
     if (!engine.remaining(paper)) return grade();
+    if (!allowed(paper)) return intro();
     screen='exam';
     const last=paper.index===paper.ids.length-1;
     view(`<div class="ex-title">
-      <h1>精算数学<span> · ${title(paper)}</span></h1>
+      <h1>${name}<span> · ${title(paper)}</span></h1>
       ${action('sheet','答题卡','ex-mobile')}
       <div class="ex-time">剩余时间 <strong role="timer" id="ex-timer">${fmt(engine.remaining(paper))}</strong></div>
     </div>
-    <progress aria-label="已作答" value="${paper.ids.filter(answered).length}" max="40"></progress>
+    <progress aria-label="已作答" value="${paper.ids.filter(answered).length}" max="${paper.ids.length}"></progress>
     <div class="ex-layout"><div class="ex-left">${item(paper.index)}
       <div class="ex-controls">
         ${action('prev','上一题','',disabled(paper.index===0))}
@@ -145,7 +164,9 @@
   function tick() {
     // A hidden tab may be behind a newer answer sheet in another tab.
     // The absolute deadline still applies when it is brought back into view.
-    if (document.hidden || !paper || paper.submittedAt!==null) return;
+    if (!paper || paper.submittedAt!==null) return;
+    if (!allowed(paper)) return openRecord();
+    if (document.hidden) return;
     const remaining=engine.remaining(paper);
     if (remaining===0) return grade();
     const timer=document.getElementById('ex-timer');
@@ -157,7 +178,7 @@
   function openPrompt() {
     const unanswered=paper.ids.filter(id=>!answered(id)).length;
     dialog.innerHTML=`<h2 id="prompt-title">确认交卷？</h2>
-    <p>已答 ${40-unanswered} 题，未答 ${unanswered} 题，标记 ${paper.flags.length} 题。</p>
+    <p>已答 ${paper.ids.length-unanswered} 题，未答 ${unanswered} 题，标记 ${paper.flags.length} 题。</p>
     <p>交卷后不能更改答案。未答题计 0 分，和错题一起加入错题本。</p>
     <div class="ex-row">${action('cancel','继续检查')}${action('grade','确认交卷','am-solid')}</div>`;
     dialog.showModal();
@@ -171,6 +192,7 @@
     results();
   }
   function results() {
+    if (!allowed(paper)) return intro();
     screen='result';
     filter='all';
     const r=engine.result(paper);
@@ -183,7 +205,7 @@
       row.right+=Number(correct(id));
     }
     const details=[...byModule].sort(([,a],[,b])=>a.right/a.n-b.right/b.n).map(([key,val])=>
-      '<a href="notes.html#m'+(modules.indexOf(key)+1)+'"><span>'+esc(key)+'</span><b>'+val.right+' / '+val.n+'</b></a>').join('');
+      '<a href="'+topicLink(key)+'"><span>'+esc(key)+'</span><b>'+val.right+' / '+val.n+'</b></a>').join('');
     view(`<div class="ex-title"><h1>模拟考试成绩</h1>${action('again','重新组卷')}</div>
       <div class="ex-layout"><div class="ex-left">
       <section class="am-card ex-result">
@@ -193,7 +215,7 @@
        <div class="am-actions">${action('all','逐题看解析','am-solid')}
        ${action('missed','只看错题与未答','',disabled(!r.wrong.length&&!r.blank.length))}
        ${action('flags','查看标记','',disabled(!paper.flags.length))}</div>
-       <p class="ex-hint">错题和未答题已计入科三练习记录。<a href="index.html">前往题库复练</a></p>
+       <p class="ex-hint">错题和未答题已计入${course}练习记录。<a href="index.html">前往题库复练</a></p>
        ${statusLine()}
       </section>
       <section class="am-card ex-modules"><h2>专题表现</h2><p class="ex-hint">按正确率从低到高排列，点击专题复习。</p><div>${details}</div></section>
@@ -203,6 +225,7 @@
     return paper.ids.map((id,i)=>i).filter(n=>filter==='all'||(filter==='missed'?!correct(paper.ids[n]):flagged(paper.ids[n])));
   }
   function review(n) {
+    if (!allowed(paper)) return intro();
     screen='review';
     index=n;
     const subset=reviewIds(),pos=subset.indexOf(n);
@@ -216,16 +239,32 @@
     if (dialog.open) dialog.close();
     clearInterval(interval);
     if (!paper) return intro();
+    if (paper.submittedAt===null && !engine.remaining(paper)) return grade();
+    if (!allowed(paper)) {
+      if (paper.submittedAt===null) {
+        interval=setInterval(()=>{
+          if (!document.hidden && !engine.remaining(paper)) grade();
+        },1000);
+      }
+      return intro();
+    }
     mode=paper.mode;
     if (paper.submittedAt!==null) return results();
     interval=setInterval(tick,500);
     showExam();
   }
-  function handle(event) {
+  async function handle(event) {
     const btn=event.target.closest('button[data-ex]');
     if (!btn || btn.disabled || !progress) return;
     const cmd=btn.dataset.ex, n=Number(btn.dataset.value);
+    if (prob && screen==='intro' && cmd==='roll') {
+      btn.disabled=true;
+      try { await prob.session.rollDailyGoal(); openRecord(); }
+      catch (_) { btn.disabled=false; btn.textContent='抽题失败，重试'; }
+      return;
+    }
     if (screen==='intro' && cmd==='start') return start();
+    if (paper && !allowed(paper)) return openRecord();
     if (!paper) return;
     if (paper.submittedAt!==null) {
       if (cmd==='again') return intro();
@@ -269,10 +308,29 @@
       const old=paper;
       progress=validate(raw);
       paper=progress.exam;
+      prob?.session.setProgress(progress);
       if (source==='storage' && old && JSON.stringify(old)===JSON.stringify(paper)) return;
       openRecord();
     }
-    const loaded=await account.connect('am',{guestKey,blank,validate,apply});
+    const loaded=await account.connect(prob ? 'probability' : 'am',{guestKey,blank,validate,apply});
+    if (prob) {
+      unlock=prob.subscribe(openRecord);
+      main.addEventListener('submit',async event=>{
+        if (event.target.id!=='exam-unlock') return;
+        event.preventDefault();
+        const form=event.target, field=form.elements.code;
+        const value=field.value;
+        field.value='';
+        form.querySelector('button').disabled=true;
+        document.getElementById('ex-unlock-status').textContent='正在验证…';
+        const ok=await unlock(value);
+        if (ok) mode='original';
+        if (screen==='intro') {
+          if (paper && paper.submittedAt===null && allowed(paper)) openRecord();
+          else intro();
+        }
+      });
+    }
     main.addEventListener('click',handle);
     dialog.addEventListener('click',handle);
     main.addEventListener('change',e=>{if(e.target.name==='mode') mode=e.target.value;});
@@ -280,5 +338,7 @@
     window.addEventListener('pagehide',()=>clearInterval(interval));
     apply(loaded);
   }
-  init().catch(()=>{main.innerHTML='<div class="am-empty">考试进度暂时无法读取，请刷新重试。<p><a href="index.html">返回科三题库</a></p></div>';});
+  await init();
+  }
+  (probability ? window.ProbabilityExam.load() : Promise.resolve(null)).then(boot).catch(()=>{main.innerHTML='<div class="am-empty">考试进度暂时无法读取，请刷新重试。<p><a href="index.html">返回题库</a></p></div>';});
 })();

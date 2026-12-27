@@ -1,0 +1,66 @@
+body[data-exam=probability] {background:#f4f9f6}
+[data-exam=probability] .ex-shell{
+ --blue:#19674e;--green:#19674e;--ink:#183d32;--line:#d6e6df;--muted:#5a746b;
+ background:linear-gradient(#e9f5ee,#f4f9f6 540px)
+}
+[data-exam=probability] .am-brand span{background:#19674e}
+[data-exam=probability] .am-hero{background:#e5f3eb url('prob-hills.svg') right center/auto 100% no-repeat;border-color:#cde5d8}
+[data-exam=probability] :is(.am-hero h1,.am-hero p,.am-kicker,.am-brand,.ex-modes b,.ex-time strong){color:#174d3a}
+[data-exam=probability] .ex-time .urgent{color:#ac382a}
+[data-exam=probability] :is(.am-other,.ex-rules ul,.ex-hint,.ex-saved,.ex-modes small){color:#49675d}
+[data-exam=probability] .am-kicker span{background:#fff9;border-color:#a1d0ba}
+[data-exam=probability] .ex-modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-exam=probability] .ex-modes label:has(:checked),[data-exam=probability] main button.am-option[aria-pressed=true]:enabled{border-color:#39896a;background:#ecf8f2;box-shadow:inset 0 0 0 1px #39896a}
+[data-exam=probability] .am-shell main :is(button.am-solid,.ex-numbers button.filled){background:#19674e;border-color:#19674e;color:#fff}
+[data-exam=probability] .am-shell main button.am-solid:hover:enabled{background:#12533f}
+[data-exam=probability] .ex-numbers{grid-template-columns:repeat(5,1fr);gap:7px}
+[data-exam=probability] main .ex-numbers .ex-number{min-height:36px}
+[data-exam=probability] .am-option[aria-pressed=true]:enabled span:first-child{background:#19674e}
+[data-exam=probability] .am-option span:nth-child(2){min-width:0}
+[data-exam=probability] .am-option small{flex-shrink:0}
+[data-exam=probability] .math{display:inline-block;max-width:100%;height:auto;vertical-align:middle;line-height:1}
+[data-exam=probability] progress::-webkit-progress-value{background:#32926f}
+[data-exam=probability] progress::-moz-progress-bar{background:#32926f}
+[data-exam=probability] .ex-legend .filled:before{background:#19674e;color:#19674e}
+[data-exam=probability] .ex-sheet{max-height:calc(100vh - 32px);overflow:auto}
+.prob-draw,.prob-lock{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:space-between}
+.prob-draw{background:#eff9f3;border:1px solid #c3e2cf;padding:20px 23px;border-radius:16px}
+.prob-draw p,.prob-lock p{color:#365e4d;margin-top:6px}
+.prob-draw small{display:block;color:#4c6e5f;margin-top:5px;font-size:14px}
+.am-shell main .prob-draw .am-solid{min-width:144px;padding:13px 23px;font-size:16px}
+.prob-lock{padding:24px 4px 1px;display:grid;grid-template-columns:1fr auto;gap:12px 24px}
+.prob-lock a{font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.prob-lock form{grid-column:2;grid-row:1/3}
+.prob-lock form>div{display:flex;gap:8px;margin:5px 0}
+.prob-lock label{font-size:14px;color:#375b4c}
+.prob-lock input{font-size:16px;max-width:208px;min-width:0;min-height:44px;border:1px solid #bfd5c8;border-radius:10px;padding:9px 12px;background:white}
+.prob-lock form button{flex:none;border-color:#abd2be}
+.prob-lock [role=status]{display:block;color:#a2382f;font-size:14px;max-width:320px}
+.prob-notice{padding:12px 17px;background:#fff6df;color:#724a23;border-radius:10px;margin-bottom:18px!important}
+@media(max-width:940px){
+ [data-exam=probability] .am-hero{background-image:none}
+ [data-exam=probability] .am-hero:before{background-image:url('prob-hills.svg');width:46%}
+ [data-exam=probability] .ex-banner h1{font-size:clamp(23px,4.7vw,34px)}
+ [data-exam=probability] .ex-modes{grid-template-columns:1fr}
+ .prob-lock{display:flex;flex-direction:column;align-items:stretch}
+ .prob-lock input{flex:1;max-width:none}
+ .prob-lock [role=status]{max-width:none}
+}
+@media(max-width:880px){
+ [data-exam=probability] .ex-title{background:#e9f5ee}
+ [data-exam=probability] .ex-sheet{max-height:none}
+ [data-exam=probability] .ex-numbers{grid-template-columns:repeat(8,1fr)}
+}
+@media(max-width:680px){
+ [data-exam=probability] .ex-numbers{grid-template-columns:repeat(5,1fr)}
+ [data-exam=probability] .am-hero:before{width:42%;opacity:.85}
+ [data-exam=probability] .ex-banner p{font-size:14px;max-width:100%}
+ [data-exam=probability] .ex-banner h1{font-size:clamp(21px,5vw,28px);letter-spacing:0}
+ .prob-draw{padding:16px}
+ .prob-draw button{width:100%}
+ .prob-lock form button{padding:9px!important}
+ [data-exam=probability] .ex-title h1{font-size:16px}
+ [data-exam=probability] .am-shell main .am-option{flex-wrap:wrap}
+ [data-exam=probability] .am-option small{white-space:normal}
+ [data-exam=probability] .ex-time strong{font-size:18px}
+}
